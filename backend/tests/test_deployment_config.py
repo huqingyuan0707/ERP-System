@@ -1,7 +1,10 @@
 """N-01 部署配置回归：Compose 服务、健康检查、HTTPS 与 Celery 入口。"""
 
+import shutil
+import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 from app.tasks import celery_app
@@ -16,6 +19,7 @@ def test_compose_services_build_and_healthchecks() -> None:
         "postgres",
         "redis",
         "minio",
+        "backup",
         "cert-init",
         "backend",
         "celery-worker",
@@ -57,6 +61,10 @@ def test_env_example_covers_runtime_admin_and_secrets() -> None:
         "MINIO_PASSWORD=",
         "SECRET_KEY=",
         "INITIAL_ADMIN_PASSWORD=",
+        "BACKUP_INTERVAL_SECONDS=",
+        "BACKUP_KEEP_DAILY=",
+        "BACKUP_KEEP_MONTHLY=",
+        "ALERT_WEBHOOK_URL=",
     ):
         assert key in text
 
@@ -64,3 +72,37 @@ def test_env_example_covers_runtime_admin_and_secrets() -> None:
 def test_celery_entrypoint_and_beat_schedule() -> None:
     assert celery_app.main == "erp"
     assert "erp-heartbeat" in celery_app.conf.beat_schedule
+
+
+def test_backup_and_restore_scripts_cover_n02() -> None:
+    scripts = ROOT / "scripts"
+    lib = (scripts / "backup-lib.sh").read_text(encoding="utf-8")
+    backup = (scripts / "backup.sh").read_text(encoding="utf-8")
+    container = (scripts / "backup-container.sh").read_text(encoding="utf-8")
+    daemon = (scripts / "backup-daemon.sh").read_text(encoding="utf-8")
+    restore = (scripts / "restore.sh").read_text(encoding="utf-8")
+
+    assert "pg_dump -Fc" in backup and "pg_dump -Fc" in container
+    assert "sha256sum -c" in lib and "SHA256SUMS" in lib
+    assert "BACKUP_KEEP_DAILY" in lib and "BACKUP_KEEP_MONTHLY" in lib
+    assert "mc mirror" in backup and "mc mirror" in container
+    assert "BACKUP_INTERVAL_SECONDS" in daemon
+    assert "pg_restore" in restore and "alembic upgrade head" in restore
+    assert "inv_stock_flow" in restore
+
+    bash = shutil.which("bash")
+    if bash:
+        try:
+            subprocess.run([bash, "--version"], capture_output=True, check=True, timeout=5)
+        except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            bash = None
+    if not bash:
+        pytest.skip("当前环境没有可用的 bash，跳过 shell 语法检查")
+    for name in (
+        "backup-lib.sh",
+        "backup.sh",
+        "backup-container.sh",
+        "backup-daemon.sh",
+        "restore.sh",
+    ):
+        subprocess.run([bash, "-n", str(scripts / name)], check=True)

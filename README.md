@@ -4,9 +4,9 @@
 
 当前已完成：**平台与认证**（统一响应、JWT 登录/刷新/登出/改密、动态路由与菜单、按钮级权限、本人/本部门/全部数据范围、操作与登录日志、Excel 导入导出与异步任务）、**系统管理**（用户 / 角色 / 权限 / 部门 / 字典 / 参数）、**基础资料**（商品 / 分类 / 单位 / 仓库 / 供应商 / 客户 / 员工 / 部门）、**采购全链路 P-01～P-04**（申请 → 订单 → 入库 → 退货，含审核状态机、单号运行时、库存流水与应付联动）、**销售全链路**（报价 / 订单 / 出库 / 退货）、**库存 I-01～I-05**（实时库存 / 出入库流水 / 调拨 / 盘点 / 预警）、**财务 F-01～F-06**（应收 / 应付 / 收款 / 付款 / 费用 / 对账单）、**报表中心 R-01～R-05**（经营看板 / 采购报表 / 销售报表 / 库存报表 / 财务报表）。
 
-后端回归 `pytest -m "not postgres" -q` 当前 **331 passed**（本地临时 SQLite）；采购、库存与财务报表均已通过真实 HTTP 联调验证。
+后端回归 `pytest -m "not postgres" -q` 当前 **332 passed**（本地临时 SQLite）；采购、库存与财务报表均已通过真实 HTTP 联调验证。
 
-已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）；尚未实现：N-02～N-06 备份、安全基线、性能、测试契约与监控建议项。批次计划见 `需求条目拆分.md`。
+已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）与 N-02 定时备份/恢复（pg_dump -Fc、Redis RDB、MinIO 镜像、校验和、日/月保留与恢复演练）；尚未实现：N-03～N-06 安全基线、性能、测试契约与监控建议项。批次计划见 `需求条目拆分.md`。
 
 ---
 
@@ -181,7 +181,8 @@ docker compose up -d --build
 | `scripts/deploy.sh` | 一键：准备 `.env` + 强密钥 + 构建启动 + 健康检查 |
 | `scripts/gen-env-secrets.sh [env路径]` | 为 `.env` 中的占位项生成至少 256 bit 随机 `DB_PASSWORD`/`SECRET_KEY`/`MINIO_PASSWORD`/`INITIAL_ADMIN_PASSWORD`，任一生成失败即退出 |
 | `scripts/setup-https.sh <域名>` | certbot 申请 Let's Encrypt 证书并启用 HTTPS（需域名 A 记录指向本机、80 端口放通） |
-| `scripts/backup.sh [保留份数]` | 停止服务前自动备份 PostgreSQL 与 Redis 数据，可保留最近 N 份（默认 7） |
+| `scripts/backup.sh [--down]` | 立即备份 PostgreSQL/Redis/MinIO，生成 SHA256SUMS 并按日/月策略清理；`--down` 备份后停机 |
+| `scripts/restore.sh <备份目录> [--yes]` | 校验备份、停写服务、pg_restore、回填 MinIO、升级迁移并校验关键表行数 |
 | `scripts/check-acr.sh <registry> <用户名> <密码>` | ACR 自检：登录 → 校验命名空间 → 检查 `erpa-backend`/`erpa-frontend` 仓库是否存在 |
 | `scripts/check-env.sh` | 部署环境自检：`.env`/`.acr.env` 关键配置、ACR 登录与镜像可读性、容器状态、密钥文件权限 |
 
@@ -196,8 +197,10 @@ bash scripts/setup-https.sh your.domain.com
 ### 数据持久化与备份
 
 - 数据均在命名卷：`pgdata`（PostgreSQL）、`redisdata`（Redis）、`miniodata`（MinIO），不随容器删除丢失。
-- 一键备份：`bash scripts/backup.sh`（默认保留最近 7 份，备份写入 `backups/YYYYMMDD-HHMMSS/`）。
-- 恢复示例：解压对应备份目录后 `docker compose exec -T postgres psql -U erp erp < pg.sql`。
+- 自动备份：Compose 的 `backup` 服务启动即备份一次，之后按 `BACKUP_INTERVAL_SECONDS`（默认 86400 秒）循环；备份目录为 `backups/YYYYMMDD-HHMMSS/`，含 `erp.dump`（pg_dump -Fc）、`redis_dump.rdb`、`minio/` 与 `SHA256SUMS`。
+- 保留策略：日备 30 天（`BACKUP_KEEP_DAILY`），更早的每月留 1 份最多 12 份（`BACKUP_KEEP_MONTHLY`）；失败时向 `ALERT_WEBHOOK_URL` 推送告警。
+- 手工备份：`bash scripts/backup.sh`；恢复演练：`bash scripts/restore.sh backups/20261129-120000 --yes`。
+- 恢复流程：校验 SHA256 → 停止后端/Celery/Nginx → `pg_restore` → 回填 MinIO → `alembic upgrade head` → 校验 `sys_user`/`bd_goods`/`pur_order`/`sal_order`/`fin_receivable`/`inv_stock_flow` 行数 → 重启服务。
 
 ---
 

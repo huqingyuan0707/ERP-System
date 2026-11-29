@@ -48,6 +48,43 @@ services:
       retries: 5
     restart: unless-stopped
 
+  backup:
+    image: postgres:16-alpine
+    env_file: .env
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGUSER: erp
+      PGDATABASE: erp
+      PGPASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      MINIO_ENDPOINT: http://minio:9000
+      MINIO_USER: ${MINIO_USER}
+      MINIO_PASSWORD: ${MINIO_PASSWORD}
+      BACKUP_ROOT: /backups
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-lib.sh:/usr/local/bin/backup-lib.sh:ro
+      - ./scripts/backup-container.sh:/usr/local/bin/backup.sh:ro
+      - ./scripts/backup-daemon.sh:/usr/local/bin/backup-daemon.sh:ro
+    command: >
+      sh -c "apk add --no-cache bash coreutils findutils minio-client redis curl tzdata >/dev/null &&
+      bash /usr/local/bin/backup-daemon.sh"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "test -f /backups/.last_success"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 180s
+    restart: unless-stopped
+
   cert-init:
     # 无证书时生成自签名证书，保证全新机器 compose up 后 HTTPS 可直接访问；
     # 若 nginx/certs 下已有证书（含 certbot 证书），不再覆盖。
