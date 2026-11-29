@@ -20,6 +20,7 @@ from app.models.sys import SysTask, SysUser
 from app.repositories.goods import GoodsRepository
 from app.repositories.inventory import InventoryRepository
 from app.repositories.task import TaskRepository
+from app.schemas.expense import ExpenseQuery
 from app.schemas.finance_report import FinanceReportQuery
 from app.schemas.goods import GoodsCreate, GoodsImportErrorItem, GoodsImportResult, GoodsQuery
 from app.schemas.inventory_report import InventoryReportQuery
@@ -27,6 +28,7 @@ from app.schemas.purchase_report import PurchaseReportQuery
 from app.schemas.sales_report import SalesReportQuery
 from app.schemas.task import FlowExportQuery, StockExportQuery, TaskOut
 from app.services.audit import write_oper_log
+from app.services.expense import ExpenseService
 from app.services.finance_report import FinanceReportService
 from app.services.goods import GoodsService
 from app.services.inventory_report import InventoryReportService
@@ -637,6 +639,51 @@ class ExcelExportService:
                 )
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         path = EXPORT_DIR / f"inventory_report_{task_id}.xlsx"
+        writer.save(path)
+        writer.close()
+        return path
+
+    async def export_expenses(self, created_by: int, query: ExpenseQuery, user: SysUser) -> TaskOut:
+        """F-05 费用导出：与列表同筛选、同数据范围。"""
+        return await self._execute_export(
+            "expense_export",
+            {
+                "type": query.type,
+                "dept_id": query.dept_id,
+                "applicant_id": query.applicant_id,
+                "expense_date_start": (
+                    query.expense_date_start.isoformat() if query.expense_date_start else None
+                ),
+                "expense_date_end": (
+                    query.expense_date_end.isoformat() if query.expense_date_end else None
+                ),
+                "keyword": query.keyword,
+            },
+            created_by,
+            lambda task_id: self._run_expense_export(task_id, query, user),
+        )
+
+    async def _run_expense_export(self, task_id: str, query: ExpenseQuery, user: SysUser) -> Path:
+        rows = await ExpenseService(self.db, self.tenant_id).list_all(query, user)
+        writer = ExcelWriter(
+            ["费用单号", "费用类型", "金额", "费用日期", "部门", "申请人", "状态", "备注"],
+            "费用管理",
+        )
+        for row in rows:
+            writer.append(
+                [
+                    row.expense_no,
+                    row.type,
+                    str(row.amount),
+                    row.expense_date.isoformat(),
+                    row.dept_name or "",
+                    row.applicant_name or "",
+                    "已登记" if row.status == 1 else str(row.status),
+                    row.remark or "",
+                ]
+            )
+        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+        path = EXPORT_DIR / f"expense_export_{task_id}.xlsx"
         writer.save(path)
         writer.close()
         return path

@@ -93,13 +93,30 @@ async def _initialize_test_database() -> None:
         )
         alert_module = importlib.util.module_from_spec(alert_spec)
         alert_spec.loader.exec_module(alert_module)
+        # F-05：费用类型字典在迁移 b7e1c9a3d5f2 中，同样按数据定义复用
+        expense_migration_path = (
+            Path(__file__).resolve().parents[1]
+            / "alembic"
+            / "versions"
+            / "b7e1c9a3d5f2_f05_expense_seeds.py"
+        )
+        expense_spec = importlib.util.spec_from_file_location(
+            "test_seed_definitions_f05", expense_migration_path
+        )
+        expense_module = importlib.util.module_from_spec(expense_spec)
+        expense_spec.loader.exec_module(expense_module)
         session.add_all(
             [SysDictType(code=code, name=name, status=1) for code, name in module._DICT_TYPES]
+            + [SysDictType(code="expense_type", name="费用类型", status=1)]
         )
         session.add_all(
             [
                 SysDictItem(type_code=code, label=label, value=value, sort=sort, status=1)
                 for code, label, value, sort in module._DICT_ITEMS
+            ]
+            + [
+                SysDictItem(type_code="expense_type", label=label, value=value, sort=sort, status=1)
+                for label, value, sort in expense_module._DICT_ITEMS
             ]
         )
         # 多个迁移可能重复补种同一 sys_config 键（如 a5c9d3e7f1b2 基线已含 billno.sal_order，

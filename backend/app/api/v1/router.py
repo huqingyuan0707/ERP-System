@@ -12,6 +12,7 @@ from app.api.v1.endpoints import (
     dept,
     dicts,
     employee,
+    expense,
     export,
     finance_report,
     goods,
@@ -143,6 +144,8 @@ api_router.include_router(receivable.router)
 api_router.include_router(receipt.router)
 # F-02：应付管理 /finance/payables（只读）；静态 summary/aging 端点先于 /{payable_id} 注册
 api_router.include_router(payable.router)
+# F-05：费用管理 /finance/expenses；静态 summary/export 端点先于 /{expense_id} 注册
+api_router.include_router(expense.router)
 # R-02：采购报表 /reports/purchase
 api_router.include_router(purchase_report.router)
 # R-03：销售报表 /reports/sales

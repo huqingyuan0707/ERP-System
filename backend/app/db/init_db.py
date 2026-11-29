@@ -236,6 +236,8 @@ async def _seed_permissions(session: AsyncSession) -> list[SysPermission]:
     # F-04 付款管理：按钮权限挂在「付款单」菜单下
     payment_menu = next(menu for menu in menus if menu.perm_code == "fin:payment:list")
     receipt_menu = next(menu for menu in menus if menu.perm_code == "fin:receipt:list")
+    # F-05 费用管理：按钮权限挂在「费用管理」菜单下
+    expense_menu = next(menu for menu in menus if menu.perm_code == "fin:expense:list")
 
     buttons = [
         _button("新增用户", "sys:user:add", user_menu.id, 1),
@@ -340,6 +342,10 @@ async def _seed_permissions(session: AsyncSession) -> list[SysPermission]:
         _button("修改收款", "fin:receipt:edit", receipt_menu.id, 2),
         _button("收款核销", "fin:receipt:writeoff", receipt_menu.id, 3),
         _button("删除收款", "fin:receipt:delete", receipt_menu.id, 4),
+        # F-05 费用管理：新增/修改/删除（查看复用菜单上的 fin:expense:list）
+        _button("新增费用", "fin:expense:add", expense_menu.id, 1),
+        _button("修改费用", "fin:expense:edit", expense_menu.id, 2),
+        _button("删除费用", "fin:expense:delete", expense_menu.id, 3),
         _button("超级权限", "*", dir_sys.id, 99),
     ]
     session.add_all(buttons)
@@ -1092,6 +1098,46 @@ async def _ensure_permissions(session: AsyncSession) -> None:
             receipt_permissions.append(permission)
         for admin_role in admin_roles:
             for permission in receipt_permissions:
+                granted = await session.scalar(
+                    select(SysRolePermission.role_id).where(
+                        SysRolePermission.role_id == admin_role.id,
+                        SysRolePermission.permission_id == permission.id,
+                    )
+                )
+                if granted is None:
+                    session.add(
+                        SysRolePermission(role_id=admin_role.id, permission_id=permission.id)
+                    )
+    await session.flush()
+
+    # F-05 费用管理按钮权限：老库补齐并授权 admin（幂等，与迁移同口径）
+    expense_menu_id = await session.scalar(
+        select(SysPermission.id).where(SysPermission.perm_code == "fin:expense:list")
+    )
+    if expense_menu_id is not None:
+        expense_specs: tuple[tuple[str, str, int], ...] = (
+            ("新增费用", "fin:expense:add", 1),
+            ("修改费用", "fin:expense:edit", 2),
+            ("删除费用", "fin:expense:delete", 3),
+        )
+        expense_permissions: list[SysPermission] = []
+        for name, perm_code, sort in expense_specs:
+            permission = await session.scalar(
+                select(SysPermission).where(SysPermission.perm_code == perm_code)
+            )
+            if permission is None:
+                permission = SysPermission(
+                    name=name,
+                    type=3,
+                    perm_code=perm_code,
+                    parent_id=expense_menu_id,
+                    sort=sort,
+                )
+                session.add(permission)
+                await session.flush()
+            expense_permissions.append(permission)
+        for admin_role in admin_roles:
+            for permission in expense_permissions:
                 granted = await session.scalar(
                     select(SysRolePermission.role_id).where(
                         SysRolePermission.role_id == admin_role.id,
