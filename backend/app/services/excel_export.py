@@ -20,12 +20,14 @@ from app.models.sys import SysTask, SysUser
 from app.repositories.goods import GoodsRepository
 from app.repositories.inventory import InventoryRepository
 from app.repositories.task import TaskRepository
+from app.schemas.finance_report import FinanceReportQuery
 from app.schemas.goods import GoodsCreate, GoodsImportErrorItem, GoodsImportResult, GoodsQuery
 from app.schemas.inventory_report import InventoryReportQuery
 from app.schemas.purchase_report import PurchaseReportQuery
 from app.schemas.sales_report import SalesReportQuery
 from app.schemas.task import FlowExportQuery, StockExportQuery, TaskOut
 from app.services.audit import write_oper_log
+from app.services.finance_report import FinanceReportService
 from app.services.goods import GoodsService
 from app.services.inventory_report import InventoryReportService
 from app.services.purchase_report import PurchaseReportService
@@ -635,6 +637,139 @@ class ExcelExportService:
                 )
         EXPORT_DIR.mkdir(parents=True, exist_ok=True)
         path = EXPORT_DIR / f"inventory_report_{task_id}.xlsx"
+        writer.save(path)
+        writer.close()
+        return path
+
+    async def export_finance_report(
+        self, created_by: int, query: FinanceReportQuery, user: SysUser
+    ) -> TaskOut:
+        """R-05 财务报表导出：与列表同筛选、同数据范围。"""
+        return await self._execute_export(
+            "finance_report",
+            {
+                "report_type": query.report_type,
+                "start_date": query.start_date.isoformat() if query.start_date else None,
+                "end_date": query.end_date.isoformat() if query.end_date else None,
+                "customer_id": query.customer_id,
+                "supplier_id": query.supplier_id,
+                "dept_id": query.dept_id,
+                "keyword": query.keyword,
+            },
+            created_by,
+            lambda task_id: self._run_finance_report_export(task_id, query, user),
+        )
+
+    async def _run_finance_report_export(
+        self, task_id: str, query: FinanceReportQuery, user: SysUser
+    ) -> Path:
+        report = await FinanceReportService(self.db, self.tenant_id).get_report(user, query)
+        headers_by_type = {
+            "receivable": [
+                "单据日期",
+                "来源单号",
+                "客户",
+                "应收金额",
+                "已收金额",
+                "未收金额",
+                "状态",
+            ],
+            "payable": [
+                "单据日期",
+                "来源单号",
+                "供应商",
+                "应付金额",
+                "已付金额",
+                "未付金额",
+                "状态",
+            ],
+            "receipt": [
+                "收款单号",
+                "收款日期",
+                "客户",
+                "收款金额",
+                "已核销",
+                "未分配",
+                "方式",
+                "账户",
+            ],
+            "payment": [
+                "付款单号",
+                "付款日期",
+                "供应商",
+                "付款金额",
+                "已核销",
+                "未分配",
+                "方式",
+                "账户",
+            ],
+            "profit": ["期间", "销售收入", "销售成本", "费用", "利润", "口径说明"],
+        }
+        writer = ExcelWriter(headers_by_type[query.report_type], "财务报表")
+        for row in report.items:
+            if query.report_type == "receivable":
+                writer.append(
+                    [
+                        row["billDate"],
+                        row["sourceNo"],
+                        row["customerName"],
+                        str(row["amount"]),
+                        str(row["receivedAmount"]),
+                        str(row["unreceivedAmount"]),
+                        str(row["status"]),
+                    ]
+                )
+            elif query.report_type == "payable":
+                writer.append(
+                    [
+                        row["billDate"],
+                        row["sourceNo"],
+                        row["supplierName"],
+                        str(row["amount"]),
+                        str(row["paidAmount"]),
+                        str(row["unpaidAmount"]),
+                        str(row["status"]),
+                    ]
+                )
+            elif query.report_type == "receipt":
+                writer.append(
+                    [
+                        row["receiptNo"],
+                        row["receiptDate"],
+                        row["customerName"],
+                        str(row["amount"]),
+                        str(row["allocatedAmount"]),
+                        str(row["unallocatedAmount"]),
+                        row["method"],
+                        row["account"],
+                    ]
+                )
+            elif query.report_type == "payment":
+                writer.append(
+                    [
+                        row["paymentNo"],
+                        row["paymentDate"],
+                        row["supplierName"],
+                        str(row["amount"]),
+                        str(row["allocatedAmount"]),
+                        str(row["unallocatedAmount"]),
+                        row["method"],
+                        row["account"],
+                    ]
+                )
+            else:
+                writer.append(
+                    [
+                        row["period"],
+                        str(row["revenue"]),
+                        str(row["cost"]),
+                        str(row["expense"]),
+                        str(row["profit"]),
+                        row["note"],
+                    ]
+                )
+        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+        path = EXPORT_DIR / f"finance_report_{task_id}.xlsx"
         writer.save(path)
         writer.close()
         return path
