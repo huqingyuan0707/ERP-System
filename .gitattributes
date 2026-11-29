@@ -1,0 +1,4 @@
+# Linux 容器脚本必须使用 LF，避免 shebang 带上 CR 导致 exec 失败
+*.sh text eol=lf
+backend/Dockerfile text eol=lf
+docker-compose.yml text eol=lf

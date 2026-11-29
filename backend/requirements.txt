@@ -5,6 +5,8 @@ sqlalchemy[asyncio]>=2.0.30
 asyncpg>=0.29.0
 aiosqlite>=0.20.0
 alembic>=1.13.0
+# Celery worker / beat 在 Compose 中常驻；broker 使用 REDIS_URL
+celery[redis]>=5.4.0,<6.0.0
 pydantic>=2.7.0
 pydantic-settings>=2.3.0
 python-jose[cryptography]>=3.3.0
