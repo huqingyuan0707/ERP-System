@@ -21,11 +21,13 @@ from app.repositories.goods import GoodsRepository
 from app.repositories.inventory import InventoryRepository
 from app.repositories.task import TaskRepository
 from app.schemas.goods import GoodsCreate, GoodsImportErrorItem, GoodsImportResult, GoodsQuery
+from app.schemas.inventory_report import InventoryReportQuery
 from app.schemas.purchase_report import PurchaseReportQuery
 from app.schemas.sales_report import SalesReportQuery
 from app.schemas.task import FlowExportQuery, StockExportQuery, TaskOut
 from app.services.audit import write_oper_log
 from app.services.goods import GoodsService
+from app.services.inventory_report import InventoryReportService
 from app.services.purchase_report import PurchaseReportService
 from app.services.sales_report import SalesReportService
 from app.utils.excel import ExcelWriter
@@ -497,6 +499,145 @@ class ExcelExportService:
             raise
         finally:
             writer.close()
+
+    async def export_inventory_report(
+        self, created_by: int, query: InventoryReportQuery, user: SysUser
+    ) -> TaskOut:
+        """R-04 库存报表导出：与列表同筛选、同数据范围。"""
+        return await self._execute_export(
+            "inventory_report",
+            {
+                "report_type": query.report_type,
+                "warehouse_id": query.warehouse_id,
+                "category_id": query.category_id,
+                "goods_id": query.goods_id,
+                "start_date": query.start_date.isoformat() if query.start_date else None,
+                "end_date": query.end_date.isoformat() if query.end_date else None,
+                "keyword": query.keyword,
+            },
+            created_by,
+            lambda task_id: self._run_inventory_report_export(task_id, query, user),
+        )
+
+    async def _run_inventory_report_export(
+        self, task_id: str, query: InventoryReportQuery, user: SysUser
+    ) -> Path:
+        report = await InventoryReportService(self.db, self.tenant_id).get_report(user, query)
+        headers = {
+            "balance": [
+                "仓库",
+                "商品编码",
+                "商品名称",
+                "规格",
+                "单位",
+                "账面数量",
+                "锁定数量",
+                "可用数量",
+                "平均成本",
+                "库存金额",
+            ],
+            "flow": [
+                "业务时间",
+                "类型",
+                "方向",
+                "仓库",
+                "商品编码",
+                "商品名称",
+                "数量",
+                "变动前",
+                "变动后",
+                "单位成本",
+                "金额",
+                "来源单号",
+            ],
+            "alert": [
+                "仓库",
+                "商品编码",
+                "商品名称",
+                "预警类型",
+                "当前数量",
+                "阈值",
+                "已处理",
+                "触发时间",
+                "库存金额",
+            ],
+            "aged": [
+                "仓库",
+                "商品编码",
+                "商品名称",
+                "最后出库日期",
+                "呆滞天数",
+                "数量",
+                "平均成本",
+                "库存金额",
+            ],
+        }[query.report_type]
+        writer = ExcelWriter(headers, "库存报表")
+        for row in report.items:
+            if query.report_type == "balance":
+                writer.append(
+                    [
+                        row["warehouseName"],
+                        row["goodsCode"],
+                        row["goodsName"],
+                        row["goodsSpec"] or "",
+                        row["unitName"] or "",
+                        str(row["qty"]),
+                        str(row["lockedQty"]),
+                        str(row["availableQty"]),
+                        str(row["avgCost"]),
+                        str(row["amount"]),
+                    ]
+                )
+            elif query.report_type == "flow":
+                writer.append(
+                    [
+                        str(row["bizTime"]),
+                        row["flowType"],
+                        "入库" if row["direction"] == 1 else "出库",
+                        row["warehouseName"] or "",
+                        row["goodsCode"] or "",
+                        row["goodsName"] or "",
+                        str(row["qty"]),
+                        str(row["beforeQty"]),
+                        str(row["afterQty"]),
+                        str(row["unitCost"]),
+                        str(row["amount"]),
+                        row["sourceNo"] or "",
+                    ]
+                )
+            elif query.report_type == "alert":
+                writer.append(
+                    [
+                        row["warehouseName"] or "",
+                        row["goodsCode"] or "",
+                        row["goodsName"] or "",
+                        row["alertType"],
+                        str(row["currentQty"]),
+                        str(row["threshold"]),
+                        "是" if row["handled"] else "否",
+                        str(row["triggerTime"]),
+                        str(row["amount"]),
+                    ]
+                )
+            else:
+                writer.append(
+                    [
+                        row["warehouseName"] or "",
+                        row["goodsCode"] or "",
+                        row["goodsName"] or "",
+                        row["lastOutDate"],
+                        str(row["agedDays"]),
+                        str(row["qty"]),
+                        str(row["avgCost"]),
+                        str(row["amount"]),
+                    ]
+                )
+        EXPORT_DIR.mkdir(parents=True, exist_ok=True)
+        path = EXPORT_DIR / f"inventory_report_{task_id}.xlsx"
+        writer.save(path)
+        writer.close()
+        return path
 
     async def export_purchase_report(
         self, created_by: int, query: PurchaseReportQuery, user: SysUser
