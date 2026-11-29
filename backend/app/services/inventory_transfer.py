@@ -44,6 +44,7 @@ from app.schemas.inventory_transfer import (
 )
 from app.services.audit import write_oper_log
 from app.services.inventory import InventoryService
+from app.services.inventory_alert import InventoryAlertService
 from app.utils.bill_no import generate_bill_no
 from app.utils.pagination import paginate_result
 
@@ -296,6 +297,7 @@ class InventoryTransferService:
                 from_stock.available_qty = Decimal(str(from_stock.qty)) - Decimal(
                     str(from_stock.locked_qty)
                 )
+                from_stock.last_out_date = transfer.transfer_date
                 self._db.add(
                     InvStockFlow(
                         tenant_id=self._tenant_id,
@@ -332,6 +334,8 @@ class InventoryTransferService:
                 to_stock.available_qty = Decimal(str(to_stock.qty)) - Decimal(
                     str(to_stock.locked_qty)
                 )
+                if to_stock.first_in_date is None:
+                    to_stock.first_in_date = transfer.transfer_date
                 self._db.add(
                     InvStockFlow(
                         tenant_id=self._tenant_id,
@@ -351,6 +355,23 @@ class InventoryTransferService:
                 )
 
             await self._db.flush()
+
+            # 调出仓出库评估（会关闭呆滞预警） + 调入仓上下限评估
+            alert_service = InventoryAlertService(self._db, self._tenant_id)
+            for goods_id in merged_qty:
+                await alert_service.evaluate_stock(
+                    from_wh,
+                    goods_id,
+                    stock_rows[(from_wh, goods_id)].qty,
+                    outbound=True,
+                    created_by=user.id,
+                )
+                await alert_service.evaluate_stock(
+                    to_wh,
+                    goods_id,
+                    stock_rows[(to_wh, goods_id)].qty,
+                    created_by=user.id,
+                )
 
             transfer.status = 1  # 已确认
             transfer.updated_by = user.id

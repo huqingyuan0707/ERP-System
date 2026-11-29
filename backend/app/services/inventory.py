@@ -29,6 +29,7 @@ from app.schemas.inventory import (
     StockSummary,
     UnlockStockIn,
 )
+from app.services.inventory_alert import InventoryAlertService
 from app.utils.numbers import validate_quantity
 from app.utils.pagination import paginate_result
 
@@ -130,9 +131,15 @@ class InventoryService:
             outbound_cost = stock.avg_cost
             stock.qty += payload.qty * payload.direction
             stock.available_qty = stock.qty - stock.locked_qty
+            # 呆滞预警基准：首次入库日期只写一次；出库刷新最近出库日期
+            biz_date = payload.biz_time.date()
             if payload.direction == 1:
+                if stock.first_in_date is None:
+                    stock.first_in_date = biz_date
                 total_cost = before_qty * stock.avg_cost + payload.qty * payload.unit_cost
                 stock.avg_cost = total_cost / stock.qty if stock.qty > 0 else Decimal("0")
+            else:
+                stock.last_out_date = biz_date
             await self._repo.add_flow(
                 warehouse_id=payload.warehouse_id,
                 goods_id=payload.goods_id,
@@ -148,6 +155,14 @@ class InventoryService:
                 remark=payload.remark,
             )
             await self._db.flush()
+            # 库存变动后在同一事务内评估上下限；出库时同步关闭呆滞预警
+            await InventoryAlertService(self._db, self.tenant_id).evaluate_stock(
+                stock.warehouse_id,
+                stock.goods_id,
+                stock.qty,
+                outbound=payload.direction == -1,
+                created_by=int(stock.created_by or 0),
+            )
             result = ChangeStockOut(
                 warehouse_id=stock.warehouse_id,
                 goods_id=stock.goods_id,
@@ -220,5 +235,3 @@ class InventoryService:
             )
             if exists is None:
                 raise AppException(ErrorCode.VALIDATION_ERROR, "商品不存在或不可访问")
-
-

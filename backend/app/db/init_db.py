@@ -229,6 +229,10 @@ async def _seed_permissions(session: AsyncSession) -> list[SysPermission]:
     sal_order_menu = next(menu for menu in menus if menu.perm_code == "sal:order:list")
     sal_outbound_menu = next(menu for menu in menus if menu.perm_code == "sal:outbound:list")
     sal_return_menu = next(menu for menu in menus if menu.perm_code == "sal:return:list")
+    # I-03/I-04/I-05 库存调拨 / 盘点 / 预警：按钮权限挂在各自菜单下
+    transfer_menu = next(menu for menu in menus if menu.perm_code == "inv:transfer:list")
+    check_menu = next(menu for menu in menus if menu.perm_code == "inv:check:list")
+    alert_menu = next(menu for menu in menus if menu.perm_code == "inv:alert:list")
     # F-04 付款管理：按钮权限挂在「付款单」菜单下
     payment_menu = next(menu for menu in menus if menu.perm_code == "fin:payment:list")
     receipt_menu = next(menu for menu in menus if menu.perm_code == "fin:receipt:list")
@@ -315,6 +319,16 @@ async def _seed_permissions(session: AsyncSession) -> list[SysPermission]:
         _button("修改销售退货", "sal:return:edit", sal_return_menu.id, 2),
         _button("确认销售退货", "sal:return:confirm", sal_return_menu.id, 3),
         _button("删除销售退货", "sal:return:delete", sal_return_menu.id, 4),
+        # I-03 库存调拨：新增/修改/确认（查看复用 inv:transfer:list；删除复用 edit）
+        _button("新增库存调拨", "inv:transfer:add", transfer_menu.id, 1),
+        _button("修改库存调拨", "inv:transfer:edit", transfer_menu.id, 2),
+        _button("确认库存调拨", "inv:transfer:confirm", transfer_menu.id, 3),
+        # I-04 库存盘点：新增/修改/确认（查看复用 inv:check:list；删除复用 edit）
+        _button("新增库存盘点", "inv:check:add", check_menu.id, 1),
+        _button("修改库存盘点", "inv:check:edit", check_menu.id, 2),
+        _button("确认库存盘点", "inv:check:confirm", check_menu.id, 3),
+        # I-05 库存预警：处理/扫描（查看复用 inv:alert:list）
+        _button("处理库存预警", "inv:alert:handle", alert_menu.id, 1),
         # F-04 付款管理：新增/修改/核销/删除（查看权限复用菜单上的 fin:payment:list；
         # 核销是资金操作，单列 writeoff 权限）
         _button("新增付款", "fin:payment:add", payment_menu.id, 1),
@@ -911,6 +925,27 @@ async def _ensure_permissions(session: AsyncSession) -> None:
                 ("确认销售退货", "sal:return:confirm", 3),
                 ("删除销售退货", "sal:return:delete", 4),
             ),
+        ),
+        # I-03 库存调拨 / I-04 库存盘点 / I-05 库存预警：老库补齐按钮并授权 admin
+        (
+            "inv:transfer:list",
+            (
+                ("新增库存调拨", "inv:transfer:add", 1),
+                ("修改库存调拨", "inv:transfer:edit", 2),
+                ("确认库存调拨", "inv:transfer:confirm", 3),
+            ),
+        ),
+        (
+            "inv:check:list",
+            (
+                ("新增库存盘点", "inv:check:add", 1),
+                ("修改库存盘点", "inv:check:edit", 2),
+                ("确认库存盘点", "inv:check:confirm", 3),
+            ),
+        ),
+        (
+            "inv:alert:list",
+            (("处理库存预警", "inv:alert:handle", 1),),
         ),
     )
     for menu_code, button_specs in procurement_specs:

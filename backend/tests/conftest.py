@@ -81,6 +81,18 @@ async def _initialize_test_database() -> None:
         )
         sal_order_module = importlib.util.module_from_spec(sal_order_spec)
         sal_order_spec.loader.exec_module(sal_order_module)
+        # I-05：呆滞预警天数参数在迁移 d3f7a9c1e5b8 里，同样按数据定义复用
+        alert_migration_path = (
+            Path(__file__).resolve().parents[1]
+            / "alembic"
+            / "versions"
+            / "d3f7a9c1e5b8_i05_inventory_alert_seeds.py"
+        )
+        alert_spec = importlib.util.spec_from_file_location(
+            "test_seed_definitions_i05", alert_migration_path
+        )
+        alert_module = importlib.util.module_from_spec(alert_spec)
+        alert_spec.loader.exec_module(alert_module)
         session.add_all(
             [SysDictType(code=code, name=name, status=1) for code, name in module._DICT_TYPES]
         )
@@ -97,6 +109,7 @@ async def _initialize_test_database() -> None:
             *module._CONFIGS,
             *quotation_module._CONFIGS,
             *sal_order_module._CONFIGS,
+            *alert_module._CONFIGS,
         ]:
             merged_configs.setdefault(key, (key, value, name))
         session.add_all(

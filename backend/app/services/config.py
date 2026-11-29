@@ -10,7 +10,6 @@ from app.schemas.config import ConfigUpdateItem
 from app.services.audit import write_oper_log
 from app.utils.bill_no import BILLNO_KEY_PREFIX, parse_billno_rule
 
-
 CONFIG_CACHE_PREFIX = "cfg:"
 CONFIG_CACHE_ALL = "configs:all"
 
@@ -33,6 +32,7 @@ PUBLIC_CONFIG_KEYS: frozenset[str] = frozenset(
         "billno.sal_return",
         "billno.inv_transfer",
         "billno.inv_check",
+        "inventory.alert.stale_days",
         "billno.fin_receipt",
         "billno.fin_payment",
         "billno.fin_expense",
@@ -94,6 +94,19 @@ class ConfigService:
                     ErrorCode.VALIDATION_ERROR,
                     "sales.credit.mode 仅支持 block、warn、off",
                 )
+            if item.key == "inventory.alert.stale_days":
+                try:
+                    stale_days = int(str(item.value).strip())
+                except (TypeError, ValueError) as exc:
+                    raise AppException(
+                        ErrorCode.VALIDATION_ERROR,
+                        "inventory.alert.stale_days 必须为整数天数",
+                    ) from exc
+                if not 1 <= stale_days <= 3650:
+                    raise AppException(
+                        ErrorCode.VALIDATION_ERROR,
+                        "inventory.alert.stale_days 取值范围为 1~3650 天",
+                    )
             if item.key.startswith(BILLNO_KEY_PREFIX):
                 parse_billno_rule(item.value, item.key.removeprefix(BILLNO_KEY_PREFIX))
         updated: list[SysConfig] = []

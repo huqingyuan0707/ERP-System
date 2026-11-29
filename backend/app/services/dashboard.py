@@ -218,15 +218,12 @@ class DashboardService:
         receivable = (await self._db.execute(receivable_stmt)).scalar_one() or ZERO
         payable = (await self._db.execute(payable_stmt)).scalar_one() or ZERO
 
-        alert_stmt = await apply_scope(
-            self._db,
-            select(func.count(InvAlert.id)).where(
-                InvAlert.tenant_id == self._tenant_id,
-                InvAlert.is_deleted.is_(False),
-                InvAlert.handled.is_(False),
-            ),
-            InvAlert,
-            ctx,
+        # 库存预警是系统派生的租户级运营信号，不按 created_by 做数据范围过滤；
+        # 与 /inventory/alerts 列表口径保持一致。
+        alert_stmt = select(func.count(InvAlert.id)).where(
+            InvAlert.tenant_id == self._tenant_id,
+            InvAlert.is_deleted.is_(False),
+            InvAlert.handled.is_(False),
         )
         alerts = (await self._db.execute(alert_stmt)).scalar_one() or 0
 
