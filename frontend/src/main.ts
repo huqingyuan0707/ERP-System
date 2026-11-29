@@ -7,6 +7,8 @@ import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
 import permDirective from '@/directives/permission'
+import { startIdleGuard } from '@/composables/useIdleTimeout'
+import { useUserStore } from '@/stores/user'
 
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
@@ -22,4 +24,13 @@ app.directive('perm', permDirective)
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
+
+const userStore = useUserStore()
+startIdleGuard(() => {
+  if (!userStore.token) return
+  void userStore.logout().then(() => {
+    void router.push('/login')
+  })
+})
+
 app.mount('#app')

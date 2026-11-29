@@ -34,6 +34,23 @@ const pwdForm = reactive({ oldPassword: '', newPassword: '', confirmPassword: ''
 /** 至少 8 位，且同时包含字母和数字。 */
 const PWD_PATTERN = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/
 
+const passwordStrength = computed(() => {
+  const value = pwdForm.newPassword
+  if (!value) return { percent: 0, label: '', color: '#909399' }
+  let score = 0
+  if (value.length >= 8) score += 1
+  if (/[A-Za-z]/.test(value) && /\d/.test(value)) score += 1
+  if (/[^A-Za-z0-9]/.test(value)) score += 1
+  if (value.length >= 12) score += 1
+  const levels = [
+    { percent: 25, label: '弱', color: '#f56c6c' },
+    { percent: 50, label: '一般', color: '#e6a23c' },
+    { percent: 75, label: '较强', color: '#409eff' },
+    { percent: 100, label: '强', color: '#67c23a' },
+  ]
+  return levels[Math.min(score, levels.length - 1)]
+})
+
 const pwdRules: FormRules = {
   oldPassword: [{ required: true, message: '请输入旧密码', trigger: 'blur' }],
   newPassword: [
@@ -159,6 +176,14 @@ const submitPwdChange = async (): Promise<void> => {
           show-password
           placeholder="至少 8 位，且包含字母和数字"
         />
+        <div class="pwd-strength">
+          <el-progress
+            :percentage="passwordStrength.percent"
+            :color="passwordStrength.color"
+            :show-text="false"
+          />
+          <span :style="{ color: passwordStrength.color }">{{ passwordStrength.label }}</span>
+        </div>
       </el-form-item>
       <el-form-item label="确认新密码" prop="confirmPassword">
         <el-input
@@ -245,5 +270,15 @@ const submitPwdChange = async (): Promise<void> => {
   /* 内容区留白：页面卡片与侧栏/顶栏之间保持 8px，避免卡片离边缘太远 */
   padding: 8px;
   overflow-y: auto;
+}
+.pwd-strength {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.pwd-strength :deep(.el-progress) {
+  flex: 1;
 }
 </style>

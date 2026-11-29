@@ -4,7 +4,7 @@ import { ref } from 'vue'
 import { defineStore } from 'pinia'
 
 import { getCurrentUser, login as loginApi, logout as logoutApi } from '@/api/auth'
-import { clearToken, getToken, setToken } from '@/utils/request'
+import { clearToken, getToken, setCsrfToken, setToken } from '@/utils/request'
 import type { CurrentUser, LoginPayload, MenuNode } from '@/types/auth'
 
 const USER_KEY = 'erp_user'
@@ -63,6 +63,7 @@ export const useUserStore = defineStore('user', () => {
     const result = await loginApi(payload)
     token.value = result.accessToken
     setToken(result.accessToken)
+    if (result.csrfToken) setCsrfToken(result.csrfToken)
     if (result.tenantId) {
       tenantId.value = result.tenantId
       persistTenantId(result.tenantId)

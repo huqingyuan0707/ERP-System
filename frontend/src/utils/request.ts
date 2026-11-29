@@ -17,13 +17,29 @@ declare module 'axios' {
 
 const TOKEN_KEY = 'erp_access_token'
 const TENANT_KEY = 'erp_tenant_id'
+const CSRF_KEY = 'erp_csrf_token'
+const CSRF_COOKIE = 'erp_csrf_token'
 const LOGIN_URL = '/auth/login'
 const REFRESH_URL = '/auth/refresh'
 
 export const getToken = (): string => sessionStorage.getItem(TOKEN_KEY) ?? ''
 export const setToken = (token: string): void => sessionStorage.setItem(TOKEN_KEY, token)
-export const clearToken = (): void => sessionStorage.removeItem(TOKEN_KEY)
+export const clearToken = (): void => {
+  sessionStorage.removeItem(TOKEN_KEY)
+  sessionStorage.removeItem(CSRF_KEY)
+}
 export const getTenantId = (): string | null => sessionStorage.getItem(TENANT_KEY) ?? null
+
+const readCookie = (name: string): string => {
+  const matched = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`))
+  return matched ? decodeURIComponent(matched[1]) : ''
+}
+export const getCsrfToken = (): string =>
+  sessionStorage.getItem(CSRF_KEY) || readCookie(CSRF_COOKIE)
+export const setCsrfToken = (token: string): void => {
+  if (token) sessionStorage.setItem(CSRF_KEY, token)
+  else sessionStorage.removeItem(CSRF_KEY)
+}
 
 const http: AxiosInstance = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL,
@@ -39,6 +55,10 @@ http.interceptors.request.use((config) => {
   const tenantId = getTenantId()
   if (tenantId) {
     config.headers['X-Tenant-Id'] = tenantId
+  }
+  const csrfToken = getCsrfToken()
+  if (csrfToken) {
+    config.headers['X-CSRF-Token'] = csrfToken
   }
   return config
 })
@@ -64,6 +84,9 @@ const refreshAccessToken = (): Promise<string | null> => {
         return null
       }
       setToken(accessToken)
+      if (response.data.data.csrfToken) {
+        setCsrfToken(response.data.data.csrfToken)
+      }
       return accessToken
     } catch {
       return null

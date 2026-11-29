@@ -48,6 +48,8 @@ class TokenOut(BaseModel):
     token_type: str = "bearer"
     expires_in: int
     tenant_id: int | None = None
+    # 双提交 CSRF：非 HttpOnly Cookie 与响应体同时下发，前端请求头回传
+    csrf_token: str | None = None
 
 
 class MenuOut(BaseModel):

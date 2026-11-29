@@ -6,7 +6,6 @@ from typing import Literal
 from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 logger = logging.getLogger(__name__)
 
 _INSECURE_PRODUCTION_SECRETS = {
@@ -57,6 +56,9 @@ class Settings(BaseSettings):
 
     LOG_LEVEL: str = "INFO"
 
+    # None 时按环境推导：production 开启 Secure Cookie，开发/测试关闭
+    COOKIE_SECURE: bool | None = None
+
     DEBUG: bool | None = None
 
     # 测试环境开关：为 True 时数据库连接池使用 NullPool
@@ -68,6 +70,8 @@ class Settings(BaseSettings):
         """Set safe defaults and reject deployment placeholders in production."""
         if self.DEBUG is None:
             self.DEBUG = self.ENVIRONMENT == "development" and not self.TESTING
+        if self.COOKIE_SECURE is None:
+            self.COOKIE_SECURE = self.ENVIRONMENT == "production"
 
         if self.ENVIRONMENT != "production":
             return self

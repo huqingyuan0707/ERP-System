@@ -10,6 +10,7 @@ from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import setup_logging
+from app.core.middleware.security_headers import SecurityHeadersMiddleware
 from app.db.init_db import init_db
 from app.services.audit import AuditMiddleware
 
@@ -38,6 +39,8 @@ app.add_middleware(
 )
 
 app.add_middleware(AuditMiddleware)
+# 最后注册 → 最外层，确保异常响应也带安全头
+app.add_middleware(SecurityHeadersMiddleware)
 register_exception_handlers(app)
 
 app.include_router(api_router, prefix=settings.API_V1_PREFIX)

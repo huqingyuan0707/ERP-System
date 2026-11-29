@@ -10,6 +10,8 @@ export interface TokenResult {
   tokenType: string
   expiresIn: number
   tenantId?: number
+  /** 双提交 CSRF Token，同时写入非 HttpOnly Cookie */
+  csrfToken?: string | null
 }
 
 /** 动态菜单节点（/auth/me 返回，用于生成动态路由与侧边栏）。 */

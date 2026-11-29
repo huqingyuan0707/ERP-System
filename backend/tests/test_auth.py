@@ -17,7 +17,6 @@ from app.db.session import AsyncSessionLocal
 from app.main import app
 from app.models.sys import SysLoginLog, SysUser, SysUserRole
 
-
 AUTH = "/api/v1/auth"
 PASSWORD = "Passw0rd123"
 
@@ -67,11 +66,7 @@ async def _cleanup_user(username: str) -> None:
 
 async def _list_login_logs(username: str) -> list[SysLoginLog]:
     async with AsyncSessionLocal() as session:
-        stmt = (
-            select(SysLoginLog)
-            .where(SysLoginLog.username == username)
-            .order_by(SysLoginLog.id)
-        )
+        stmt = select(SysLoginLog).where(SysLoginLog.username == username).order_by(SysLoginLog.id)
         return list((await session.execute(stmt)).scalars().all())
 
 
@@ -103,6 +98,17 @@ def _extract_refresh_cookie(response: httpx.Response) -> str:
         if cookie.startswith("refresh_token="):
             return cookie.split(";", 1)[0].removeprefix("refresh_token=")
     raise AssertionError("refresh_token cookie 不存在")
+
+
+def _extract_csrf_cookie(response: httpx.Response) -> str:
+    for cookie in response.headers.get_list("set-cookie"):
+        if cookie.startswith("erp_csrf_token="):
+            return cookie.split(";", 1)[0].removeprefix("erp_csrf_token=")
+    raise AssertionError("erp_csrf_token cookie 不存在")
+
+
+def _csrf_headers(response: httpx.Response) -> dict[str, str]:
+    return {"X-CSRF-Token": _extract_csrf_cookie(response)}
 
 
 def _make_refresh_token(user_id: int, token_version: int, expired: bool) -> str:
@@ -145,9 +151,7 @@ def test_login_success() -> None:
                 assert any(log.status == 1 and log.message == "登录成功" for log in logs)
                 async with AsyncSessionLocal() as session:
                     user = (
-                        await session.execute(
-                            select(SysUser).where(SysUser.username == username)
-                        )
+                        await session.execute(select(SysUser).where(SysUser.username == username))
                     ).scalar_one()
                     assert user.last_login_at is not None
                     assert user.last_login_ip == "127.0.0.1"
@@ -168,8 +172,7 @@ def test_login_wrong_password_returns_401_and_logs() -> None:
                 assert resp.json()["code"] == 401
                 logs = await _list_login_logs(username)
                 assert any(
-                    log.status == 0 and "用户名或密码错误" in (log.message or "")
-                    for log in logs
+                    log.status == 0 and "用户名或密码错误" in (log.message or "") for log in logs
                 )
         finally:
             await _cleanup_user(username)
@@ -187,9 +190,7 @@ def test_login_disabled_returns_403_and_logs() -> None:
                 assert resp.status_code == 403
                 assert resp.json()["code"] == 403
                 logs = await _list_login_logs(username)
-                assert any(
-                    log.status == 0 and "禁用" in (log.message or "") for log in logs
-                )
+                assert any(log.status == 0 and "禁用" in (log.message or "") for log in logs)
         finally:
             await _cleanup_user(username)
 
@@ -242,8 +243,9 @@ def test_refresh_rotates_tokens() -> None:
                 resp = await _login(client, username, PASSWORD)
                 old_access = resp.json()["data"]["accessToken"]
                 old_refresh = _extract_refresh_cookie(resp)
-                # cookie 自动携带
-                refreshed = await client.post(f"{AUTH}/refresh")
+                assert resp.json()["data"]["csrfToken"] == _extract_csrf_cookie(resp)
+                # cookie 自动携带 + CSRF 双提交头
+                refreshed = await client.post(f"{AUTH}/refresh", headers=_csrf_headers(resp))
                 assert refreshed.status_code == 200
                 body = refreshed.json()
                 assert body["code"] == 0
@@ -253,9 +255,7 @@ def test_refresh_rotates_tokens() -> None:
                 assert new_refresh != old_refresh
             # 轮换后旧 refresh 已撤销
             async with _client() as client2:
-                resp = await client2.post(
-                    f"{AUTH}/refresh", json={"refreshToken": old_refresh}
-                )
+                resp = await client2.post(f"{AUTH}/refresh", json={"refreshToken": old_refresh})
                 assert resp.status_code == 401
             # 新 refresh 仍可用（用 body 方式提交）
             async with _client() as client3:
@@ -285,10 +285,10 @@ def test_refresh_tampered_or_expired_returns_401() -> None:
                 expired = _make_refresh_token(user_id, 0, expired=True)
                 resp = await client.post(f"{AUTH}/refresh", json={"refreshToken": expired})
                 assert resp.status_code == 401
-            # 缺失 refresh token（全新 client，无 cookie、无 body）
+            # Cookie 刷新路径缺少 CSRF 头时先被拦截
             async with _client() as fresh:
                 resp = await fresh.post(f"{AUTH}/refresh")
-                assert resp.status_code == 401
+                assert resp.status_code == 403
         finally:
             await _cleanup_user(username)
 
@@ -304,7 +304,7 @@ def test_logout_revokes_access_and_refresh() -> None:
                 resp = await _login(client, username, PASSWORD)
                 access = resp.json()["data"]["accessToken"]
                 old_refresh = _extract_refresh_cookie(resp)
-                headers = {"Authorization": f"Bearer {access}"}
+                headers = {"Authorization": f"Bearer {access}", **_csrf_headers(resp)}
                 logout_resp = await client.post(f"{AUTH}/logout", headers=headers)
                 assert logout_resp.status_code == 200
                 assert logout_resp.json()["code"] == 0

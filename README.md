@@ -4,9 +4,9 @@
 
 当前已完成：**平台与认证**（统一响应、JWT 登录/刷新/登出/改密、动态路由与菜单、按钮级权限、本人/本部门/全部数据范围、操作与登录日志、Excel 导入导出与异步任务）、**系统管理**（用户 / 角色 / 权限 / 部门 / 字典 / 参数）、**基础资料**（商品 / 分类 / 单位 / 仓库 / 供应商 / 客户 / 员工 / 部门）、**采购全链路 P-01～P-04**（申请 → 订单 → 入库 → 退货，含审核状态机、单号运行时、库存流水与应付联动）、**销售全链路**（报价 / 订单 / 出库 / 退货）、**库存 I-01～I-05**（实时库存 / 出入库流水 / 调拨 / 盘点 / 预警）、**财务 F-01～F-06**（应收 / 应付 / 收款 / 付款 / 费用 / 对账单）、**报表中心 R-01～R-05**（经营看板 / 采购报表 / 销售报表 / 库存报表 / 财务报表）。
 
-后端回归 `pytest -m "not postgres" -q` 当前 **332 passed**（本地临时 SQLite）；采购、库存与财务报表均已通过真实 HTTP 联调验证。
+后端回归 `pytest -m "not postgres" -q` 当前 **334 passed**（本地临时 SQLite）；采购、库存与财务报表均已通过真实 HTTP 联调验证。
 
-已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）与 N-02 定时备份/恢复（pg_dump -Fc、Redis RDB、MinIO 镜像、校验和、日/月保留与恢复演练）；尚未实现：N-03～N-06 安全基线、性能、测试契约与监控建议项。批次计划见 `需求条目拆分.md`。
+已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）与 N-02 定时备份/恢复（pg_dump -Fc、Redis RDB、MinIO 镜像、校验和、日/月保留与恢复演练）、N-03 安全基线（bcrypt、JWT、CORS、Secure Cookie、CSRF 双提交、安全响应头、空闲超时）；尚未实现：N-04～N-06 性能、测试契约与监控建议项。批次计划见 `需求条目拆分.md`。
 
 ---
 
