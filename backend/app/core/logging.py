@@ -9,6 +9,7 @@ import sys
 from datetime import UTC, datetime
 
 from app.core.config import settings
+from app.core.context import TraceIdFilter
 
 
 class StructuredFormatter(logging.Formatter):
@@ -42,6 +43,7 @@ def setup_logging() -> None:
 
     handler = logging.StreamHandler(sys.stdout)
     handler.setFormatter(StructuredFormatter())
+    handler.addFilter(TraceIdFilter())
 
     root = logging.getLogger()
     root.handlers.clear()

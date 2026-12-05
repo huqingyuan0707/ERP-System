@@ -21,6 +21,8 @@ class RoleService:
     async def list_roles(self) -> list[dict[str, object]]:
         """角色列表（附带已配置的数据权限部门）。"""
         roles = await self._repo.list_all()
+        # N-04：一次批量取回全部角色的部门 id，避免逐角色查询的 N+1
+        dept_map = await self._repo.list_dept_ids_map([int(role.id) for role in roles])
         result: list[dict[str, object]] = []
         for role in roles:
             out = {
@@ -30,7 +32,7 @@ class RoleService:
                 "data_scope": role.data_scope,
                 "status": role.status,
                 "remark": role.remark,
-                "dept_ids": await self._repo.list_dept_ids(role.id),
+                "dept_ids": dept_map.get(int(role.id), []),
             }
             result.append(out)
         return result
@@ -89,9 +91,7 @@ class RoleService:
             found = set((await self._db.execute(stmt)).scalars().all())
             missing = [d for d in payload.deptIds if d not in found]
             if missing:
-                raise AppException(
-                    ErrorCode.VALIDATION_ERROR, f"包含无效部门 id: {missing}"
-                )
+                raise AppException(ErrorCode.VALIDATION_ERROR, f"包含无效部门 id: {missing}")
         await self._repo.replace_dept_ids(role_id, payload.deptIds)
         await self._db.commit()
 

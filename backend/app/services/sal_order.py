@@ -790,9 +790,11 @@ class SalOrderService:
             )
         )
         order_rows = (await self._db.execute(order_stmt)).all()
+        # N-04：一次 GROUP BY 取回全部订单的已出库金额，避免逐单查询的 N+1
+        shipped_map = await self._repo.shipped_amount_map([int(row[0]) for row in order_rows])
         occupied = receivable_total
         for row in order_rows:
-            shipped = await self._repo.shipped_amount(int(row[0]))
+            shipped = shipped_map.get(int(row[0]), ZERO)
             remaining = Decimal(row[1]) - shipped
             if remaining > ZERO:
                 occupied += remaining

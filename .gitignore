@@ -52,6 +52,10 @@ dist/
 *.err
 .backend.*
 .frontend.*
+# N-04 性能压测临时库/结果与根目录导出产物
+.temp/
+backend/.tmp_mig/
+exports/
 
 # 个人学习笔记与规划文件
 .zcode/

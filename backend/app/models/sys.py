@@ -454,6 +454,13 @@ class SysOperLog(TimestampMixin, Base):
 
     # 映射到表 sys_oper_log
     __tablename__ = "sys_oper_log"
+    __table_args__ = (
+        # N-04：操作日志列表按 created_at 倒序分页（可叠加租户/用户/状态/时间区间筛选）。
+        # 本表随使用持续增长，没有该索引时列表会退化为全表排序。
+        Index("idx_oper_log_created", "created_at", "id"),
+        Index("idx_oper_log_tenant_created", "tenant_id", "created_at", "id"),
+        Index("idx_oper_log_user_created", "user_id", "created_at", "id"),
+    )
 
     # 历史记录的租户可能未知；新记录由已认证请求明确填写，不能默认归入租户 1。
     tenant_id: Mapped[int | None] = mapped_column(BIGINT_PK, index=True)
@@ -488,6 +495,11 @@ class SysLoginLog(TimestampMixin, Base):
 
     # 映射到表 sys_login_log
     __tablename__ = "sys_login_log"
+    __table_args__ = (
+        # N-04：登录日志列表按 created_at 倒序分页；失败次数限流统计按 username + 时间窗口
+        Index("idx_login_log_created", "created_at", "id"),
+        Index("idx_login_log_username_created", "username", "created_at"),
+    )
 
     # 主键：自增，插入时由数据库生成 ID
     id: Mapped[int] = mapped_column(BIGINT_PK, primary_key=True, autoincrement=True)

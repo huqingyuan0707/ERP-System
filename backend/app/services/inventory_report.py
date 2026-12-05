@@ -27,6 +27,7 @@ from app.schemas.inventory_report import (
     InventoryReportTotals,
 )
 
+
 DEFAULT_AGED_DAYS = 90
 
 
@@ -68,14 +69,15 @@ class InventoryReportService:
             conditions.append(model.goods_id == query.goods_id)
         return conditions
 
-    async def _balance_rows(
+    async def _balance_page(
         self, user: SysUser, query: InventoryReportQuery
-    ) -> list[dict[str, Any]]:
+    ) -> tuple[list[dict[str, Any]], int, InventoryReportTotals]:
+        """余额视图：DB 级分页 + 合计聚合，避免全量取回内存。"""
         ctx = await resolve_scope(self._db, user)
         amount = func.cast(func.round(InvStock.qty * InvStock.avg_cost, 2), Numeric(18, 2)).label(
             "amount"
         )
-        stmt: Select = (
+        base = (
             select(
                 InvStock.id,
                 BdWarehouse.code.label("warehouse_code"),
@@ -102,22 +104,64 @@ class InventoryReportService:
                 BdWarehouse.is_deleted.is_(False),
             )
         )
-        stmt = await apply_scope(self._db, stmt, InvStock, ctx)
+        base = await apply_scope(self._db, base, InvStock, ctx)
         if query.warehouse_id is not None:
-            stmt = stmt.where(InvStock.warehouse_id == query.warehouse_id)
+            base = base.where(InvStock.warehouse_id == query.warehouse_id)
         if query.goods_id is not None:
-            stmt = stmt.where(InvStock.goods_id == query.goods_id)
+            base = base.where(InvStock.goods_id == query.goods_id)
         if query.category_id is not None:
-            stmt = stmt.where(BdGoods.category_id == query.category_id)
+            base = base.where(BdGoods.category_id == query.category_id)
         if query.keyword:
             like = f"%{query.keyword}%"
-            stmt = stmt.where(
+            base = base.where(
                 (BdGoods.code.ilike(like))
                 | (BdGoods.name.ilike(like))
                 | (BdGoods.barcode.ilike(like))
             )
-        rows = (await self._db.execute(stmt.order_by(InvStock.id.desc()))).all()
-        return [
+
+        # 合计行（全量聚合，不受限页影响）
+        agg = (
+            select(
+                func.coalesce(func.sum(InvStock.qty), 0),
+                func.coalesce(func.sum(InvStock.qty * InvStock.avg_cost), 0),
+            )
+            .select_from(InvStock)
+            .where(
+                InvStock.tenant_id == self._tenant_id,
+                InvStock.is_deleted.is_(False),
+            )
+        )
+        agg = await apply_scope(self._db, agg, InvStock, ctx)
+        if query.warehouse_id is not None:
+            agg = agg.where(InvStock.warehouse_id == query.warehouse_id)
+        if query.goods_id is not None:
+            agg = agg.where(InvStock.goods_id == query.goods_id)
+        if query.category_id is not None:
+            agg = agg.join(BdGoods, BdGoods.id == InvStock.goods_id).where(
+                BdGoods.category_id == query.category_id
+            )
+        if query.keyword:
+            like = f"%{query.keyword}%"
+            agg = agg.join(BdGoods, BdGoods.id == InvStock.goods_id).where(
+                (BdGoods.code.ilike(like))
+                | (BdGoods.name.ilike(like))
+                | (BdGoods.barcode.ilike(like))
+            )
+        agg_row = (await self._db.execute(agg)).one()
+
+        # 总数
+        count_stmt = select(func.count()).select_from(base.subquery())
+        total = (await self._db.execute(count_stmt)).scalar_one()
+
+        # 分页数据
+        rows = (
+            await self._db.execute(
+                base.order_by(InvStock.id.desc())
+                .offset((query.page - 1) * query.page_size)
+                .limit(query.page_size)
+            )
+        ).all()
+        items = [
             {
                 "warehouseCode": row.warehouse_code,
                 "warehouseName": row.warehouse_name,
@@ -133,10 +177,19 @@ class InventoryReportService:
             }
             for row in rows
         ]
+        totals = InventoryReportTotals(
+            total_qty=Decimal(str(agg_row[0] or 0)),
+            total_amount=Decimal(str(agg_row[1] or 0)),
+            row_count=total,
+        )
+        return items, total, totals
 
-    async def _flow_rows(self, user: SysUser, query: InventoryReportQuery) -> list[dict[str, Any]]:
+    async def _flow_page(
+        self, user: SysUser, query: InventoryReportQuery
+    ) -> tuple[list[dict[str, Any]], int, InventoryReportTotals]:
+        """流水视图：DB 级分页 + 合计聚合，避免 10 万行全量取回。"""
         ctx = await resolve_scope(self._db, user)
-        stmt: Select = (
+        base = (
             select(
                 InvStockFlow.id,
                 InvStockFlow.biz_time,
@@ -156,28 +209,55 @@ class InventoryReportService:
             .outerjoin(BdGoods, BdGoods.id == InvStockFlow.goods_id)
             .where(InvStockFlow.tenant_id == self._tenant_id)
         )
-        stmt = await apply_scope(self._db, stmt, InvStockFlow, ctx)
+        base = await apply_scope(self._db, base, InvStockFlow, ctx)
         if query.warehouse_id is not None:
-            stmt = stmt.where(InvStockFlow.warehouse_id == query.warehouse_id)
+            base = base.where(InvStockFlow.warehouse_id == query.warehouse_id)
         if query.goods_id is not None:
-            stmt = stmt.where(InvStockFlow.goods_id == query.goods_id)
+            base = base.where(InvStockFlow.goods_id == query.goods_id)
         if query.category_id is not None:
-            stmt = stmt.where(BdGoods.category_id == query.category_id)
+            base = base.where(BdGoods.category_id == query.category_id)
         # dev/prod 中 biz_time 可能是字符串列，使用 ISO 字符串边界兼容两种存储
         if query.start_date is not None:
-            stmt = stmt.where(InvStockFlow.biz_time >= query.start_date.isoformat())
+            base = base.where(InvStockFlow.biz_time >= query.start_date.isoformat())
         if query.end_date is not None:
             end_exclusive = (query.end_date + timedelta(days=1)).isoformat()
-            stmt = stmt.where(InvStockFlow.biz_time < end_exclusive)
+            base = base.where(InvStockFlow.biz_time < end_exclusive)
         if query.keyword:
             like = f"%{query.keyword}%"
-            stmt = stmt.where((BdGoods.code.ilike(like)) | (BdGoods.name.ilike(like)))
+            base = base.where((BdGoods.code.ilike(like)) | (BdGoods.name.ilike(like)))
+
+        # 合计行（全量聚合）
+        agg = select(
+            func.coalesce(func.sum(InvStockFlow.qty * InvStockFlow.direction), 0),
+            func.coalesce(
+                func.sum(InvStockFlow.qty * InvStockFlow.unit_cost * InvStockFlow.direction), 0
+            ),
+        ).where(InvStockFlow.tenant_id == self._tenant_id)
+        agg = await apply_scope(self._db, agg, InvStockFlow, ctx)
+        if query.warehouse_id is not None:
+            agg = agg.where(InvStockFlow.warehouse_id == query.warehouse_id)
+        if query.goods_id is not None:
+            agg = agg.where(InvStockFlow.goods_id == query.goods_id)
+        if query.start_date is not None:
+            agg = agg.where(InvStockFlow.biz_time >= query.start_date.isoformat())
+        if query.end_date is not None:
+            end_exclusive = (query.end_date + timedelta(days=1)).isoformat()
+            agg = agg.where(InvStockFlow.biz_time < end_exclusive)
+        agg_row = (await self._db.execute(agg)).one()
+
+        # 总数
+        count_stmt = select(func.count()).select_from(base.subquery())
+        total = (await self._db.execute(count_stmt)).scalar_one()
+
+        # 分页数据
         rows = (
             await self._db.execute(
-                stmt.order_by(InvStockFlow.biz_time.desc(), InvStockFlow.id.desc())
+                base.order_by(InvStockFlow.biz_time.desc(), InvStockFlow.id.desc())
+                .offset((query.page - 1) * query.page_size)
+                .limit(query.page_size)
             )
         ).all()
-        return [
+        items = [
             {
                 "bizTime": row.biz_time,
                 "flowType": row.flow_type,
@@ -198,10 +278,19 @@ class InventoryReportService:
             }
             for row in rows
         ]
+        totals = InventoryReportTotals(
+            total_qty=Decimal(str(agg_row[0] or 0)),
+            total_amount=Decimal(str(agg_row[1] or 0)),
+            row_count=total,
+        )
+        return items, total, totals
 
-    async def _alert_rows(self, user: SysUser, query: InventoryReportQuery) -> list[dict[str, Any]]:
+    async def _alert_page(
+        self, user: SysUser, query: InventoryReportQuery
+    ) -> tuple[list[dict[str, Any]], int, InventoryReportTotals]:
+        """预警视图：DB 级分页 + 合计聚合。"""
         ctx = await resolve_scope(self._db, user)
-        stmt: Select = (
+        base = (
             select(
                 InvAlert.id,
                 InvAlert.alert_type,
@@ -224,16 +313,47 @@ class InventoryReportService:
             )
             .where(InvAlert.tenant_id == self._tenant_id)
         )
-        stmt = await apply_scope(self._db, stmt, InvAlert, ctx)
+        base = await apply_scope(self._db, base, InvAlert, ctx)
         if query.warehouse_id is not None:
-            stmt = stmt.where(InvAlert.warehouse_id == query.warehouse_id)
+            base = base.where(InvAlert.warehouse_id == query.warehouse_id)
         if query.goods_id is not None:
-            stmt = stmt.where(InvAlert.goods_id == query.goods_id)
+            base = base.where(InvAlert.goods_id == query.goods_id)
         if query.category_id is not None:
-            stmt = stmt.where(BdGoods.category_id == query.category_id)
+            base = base.where(BdGoods.category_id == query.category_id)
+
+        agg = (
+            select(
+                func.coalesce(func.sum(InvAlert.current_qty), 0),
+                func.coalesce(func.sum(InvStock.qty * InvStock.avg_cost), 0),
+            )
+            .select_from(InvAlert)
+            .outerjoin(
+                InvStock,
+                (InvStock.warehouse_id == InvAlert.warehouse_id)
+                & (InvStock.goods_id == InvAlert.goods_id)
+                & (InvStock.tenant_id == self._tenant_id),
+            )
+            .where(InvAlert.tenant_id == self._tenant_id)
+        )
+        agg = await apply_scope(self._db, agg, InvAlert, ctx)
+        if query.warehouse_id is not None:
+            agg = agg.where(InvAlert.warehouse_id == query.warehouse_id)
+        if query.goods_id is not None:
+            agg = agg.where(InvAlert.goods_id == query.goods_id)
+        agg_row = (await self._db.execute(agg)).one()
+
+        count_stmt = select(func.count()).select_from(base.subquery())
+        total = (await self._db.execute(count_stmt)).scalar_one()
+
+        rows = (
+            await self._db.execute(
+                base.order_by(InvAlert.trigger_time.desc())
+                .offset((query.page - 1) * query.page_size)
+                .limit(query.page_size)
+            )
+        ).all()
         type_names = {1: "低于下限", 2: "高于上限", 3: "呆滞"}
-        rows = (await self._db.execute(stmt.order_by(InvAlert.trigger_time.desc()))).all()
-        return [
+        items = [
             {
                 "warehouseName": row.warehouse_name,
                 "goodsCode": row.goods_code,
@@ -247,6 +367,12 @@ class InventoryReportService:
             }
             for row in rows
         ]
+        totals = InventoryReportTotals(
+            total_qty=Decimal(str(agg_row[0] or 0)),
+            total_amount=Decimal(str(agg_row[1] or 0)),
+            row_count=total,
+        )
+        return items, total, totals
 
     async def _aged_rows(self, user: SysUser, query: InventoryReportQuery) -> list[dict[str, Any]]:
         """呆滞库存：超过配置天数无出库；无出库时按首次入库日期起算。"""
@@ -357,20 +483,23 @@ class InventoryReportService:
 
     async def get_report(self, user: SysUser, query: InventoryReportQuery) -> InventoryReportOut:
         if query.report_type == "balance":
-            rows = await self._balance_rows(user, query)
+            items, total, totals = await self._balance_page(user, query)
         elif query.report_type == "flow":
-            rows = await self._flow_rows(user, query)
+            items, total, totals = await self._flow_page(user, query)
         elif query.report_type == "alert":
-            rows = await self._alert_rows(user, query)
+            items, total, totals = await self._alert_page(user, query)
         else:
+            # aged 视图结果集小，保持原有 Python 过滤逻辑
             rows = await self._aged_rows(user, query)
-        total = len(rows)
-        start = (query.page - 1) * query.page_size
+            total = len(rows)
+            start = (query.page - 1) * query.page_size
+            items = rows[start : start + query.page_size]
+            totals = self._totals(rows, "alert")
         return InventoryReportOut(
             report_type=query.report_type,
             total=total,
             page=query.page,
             page_size=query.page_size,
-            items=rows[start : start + query.page_size],
-            totals=self._totals(rows, query.report_type),
+            items=items,
+            totals=totals,
         )

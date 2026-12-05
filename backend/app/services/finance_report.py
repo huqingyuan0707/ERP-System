@@ -12,12 +12,12 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_scope import apply_scope, resolve_scope
 from app.models.base_data import BdCustomer, BdSupplier
-from app.models.finance import FinExpense, FinPayable, FinReceipt, FinReceivable, FinPayment
+from app.models.finance import FinExpense, FinPayable, FinPayment, FinReceipt, FinReceivable
 from app.models.inventory import InvStockFlow
 from app.models.sal import SalOutbound, SalOutboundItem, SalReturn, SalReturnItem
 from app.models.sys import SysUser
@@ -96,12 +96,13 @@ class FinanceReportService:
                 stmt = stmt.where(getattr(model, f"{party_field}_id") == party_id)
         return stmt
 
-    async def _party_rows(
+    async def _party_page(
         self,
         user: SysUser,
         query: FinanceReportQuery,
         report_type: str,
-    ) -> list[tuple[dict[str, Any], Decimal]]:
+    ) -> tuple[list[dict[str, Any]], int, FinanceReportTotals]:
+        """往来视图：DB 级过滤 + 分页 + 合计聚合，避免全量取回内存。"""
         ctx = await resolve_scope(self._db, user)
         is_receivable = report_type in {"receivable", "receipt"}
         model = FinReceivable if report_type == "receivable" else FinPayable
@@ -125,7 +126,8 @@ class FinanceReportService:
             if report_type == "receipt"
             else model.payment_no
         )
-        stmt = (
+
+        base = (
             select(model, party.name)
             .join(party, party.id == getattr(model, f"{party_field}_id"))
             .where(
@@ -134,16 +136,43 @@ class FinanceReportService:
             )
             .order_by(date_field.desc(), model.id.desc())
         )
-        stmt = await self._apply_common(stmt, model, query, ctx, party_field=party_field)
+        base = await self._apply_common(base, model, query, ctx, party_field=party_field)
+        # 将日期与关键字过滤推到 SQL，避免全量取回后在 Python 中过滤
+        if query.start_date is not None:
+            base = base.where(date_field >= query.start_date)
+        if query.end_date is not None:
+            base = base.where(date_field <= query.end_date)
+        if query.keyword:
+            base = base.where(getattr(model, no_field.name).ilike(f"%{query.keyword}%"))
 
-        rows: list[tuple[dict[str, Any], Decimal]] = []
-        for entity, party_name in (await self._db.execute(stmt)).all():
+        # 合计行（全量聚合）
+        agg = select(
+            func.coalesce(func.sum(model.amount), 0),
+        ).where(
+            model.tenant_id == self._tenant_id,
+            model.is_deleted.is_(False),
+        )
+        agg = await self._apply_common(agg, model, query, ctx, party_field=party_field)
+        if query.start_date is not None:
+            agg = agg.where(date_field >= query.start_date)
+        if query.end_date is not None:
+            agg = agg.where(date_field <= query.end_date)
+        total_amount = (await self._db.execute(agg)).scalar_one() or ZERO
+
+        # 总数
+        count_stmt = select(func.count()).select_from(base.subquery())
+        total = (await self._db.execute(count_stmt)).scalar_one()
+
+        # 分页数据
+        rows = (
+            await self._db.execute(
+                base.offset((query.page - 1) * query.page_size).limit(query.page_size)
+            )
+        ).all()
+        items: list[dict[str, Any]] = []
+        for entity, party_name in rows:
             day = getattr(entity, date_field.name)
-            if not self._match_date(query, day):
-                continue
             number = str(getattr(entity, no_field.name))
-            if not self._match_keyword(query, number):
-                continue
             amount = Decimal(str(entity.amount))
             if report_type == "receivable":
                 item = {
@@ -187,8 +216,12 @@ class FinanceReportService:
                     "method": entity.method or "",
                     "account": entity.account or "",
                 }
-            rows.append((item, amount))
-        return rows
+            items.append(item)
+        totals = FinanceReportTotals(
+            total_amount=Decimal(str(total_amount)),
+            row_count=total,
+        )
+        return items, total, totals
 
     async def _profit_sources(
         self, user: SysUser, query: FinanceReportQuery
@@ -310,18 +343,12 @@ class FinanceReportService:
                 ),
             )
 
-        rows = await self._party_rows(user, query, query.report_type)
-        total_amount = sum((amount for _item, amount in rows), ZERO)
-        start = (query.page - 1) * query.page_size
-        items = [item for item, _amount in rows[start : start + query.page_size]]
+        items, total, totals = await self._party_page(user, query, query.report_type)
         return FinanceReportOut(
             report_type=query.report_type,
-            total=len(rows),
+            total=total,
             page=query.page,
             page_size=query.page_size,
             items=items,
-            totals=FinanceReportTotals(
-                total_amount=total_amount,
-                row_count=len(rows),
-            ),
+            totals=totals,
         )

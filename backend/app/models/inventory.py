@@ -41,7 +41,6 @@ from app.models.mixins import (  # 公共字段 Mixin 与跨库主键类型
     VersionMixin,  # version 乐观锁
 )
 
-
 # 明细表公共继承链：有审计与软删，但无乐观锁 version（设计文档第 2 节例外规则）
 _ITEM_MIXINS = (TimestampMixin, UserMixin, SoftDeleteMixin, TenantMixin)
 
@@ -104,6 +103,30 @@ class InvStock(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, TenantM
             sqlite_where=text("is_deleted = 0"),
             postgresql_where=text("is_deleted = false"),
         ),
+        # N-04：库存列表按 tenant_id + is_deleted 过滤后按 id 倒序分页。
+        # 唯一索引以 warehouse_id 打头，无法支撑该排序；补一个部分索引覆盖默认列表。
+        Index(
+            "idx_inv_stock_tenant_alive",
+            "tenant_id",
+            "id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        # N-04：按仓库/商品筛选库存（拣货、补货、报表）时带上租户与软删条件
+        Index(
+            "idx_inv_stock_tenant_wh",
+            "tenant_id",
+            "warehouse_id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        Index(
+            "idx_inv_stock_tenant_goods",
+            "tenant_id",
+            "goods_id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
     )
 
 
@@ -150,6 +173,12 @@ class InvStockFlow(TimestampMixin, TenantMixin, Base):
         Index("idx_flow_warehouse_time", "warehouse_id", "biz_time"),
         # 按来源单号查流水：单据详情跳转与退货追溯
         Index("idx_flow_source_no", "source_no"),
+        # N-04：流水页默认列表（仅租户过滤）按 biz_time 倒序分页。
+        # 单列 tenant_id 索引无法支撑排序，10 万行下会退化为全表排序。
+        Index("idx_flow_tenant_time", "tenant_id", "biz_time", "id"),
+        # N-04：租户 + 仓库/商品 + 时间 的组合筛选，覆盖带筛选条件的流水查询与报表
+        Index("idx_flow_tenant_wh_time", "tenant_id", "warehouse_id", "biz_time"),
+        Index("idx_flow_tenant_goods_time", "tenant_id", "goods_id", "biz_time"),
     )
 
 

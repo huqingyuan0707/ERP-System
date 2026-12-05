@@ -16,7 +16,7 @@ from typing import Any, Callable, Coroutine
 
 from sqlalchemy import Select, func, select
 
-from app.core.cache import cache_get, cache_set
+from app.core.cache import get_or_load
 from app.core.data_scope import ScopeContext, apply_scope, resolve_scope
 from app.models.base_data import BdCustomer, BdGoods, BdGoodsCategory, BdSupplier, BdWarehouse
 from app.models.finance import FinPayable, FinReceivable
@@ -60,12 +60,8 @@ class DashboardService:
         )
 
     async def _cached(self, key: str, loader: Callable[[], Coroutine[Any, Any, str]]) -> str:
-        hit = await cache_get(key)
-        if hit is not None:
-            return hit
-        value = await loader()
-        await cache_set(key, value, ttl=CACHE_TTL)
-        return value
+        """带单飞保护的读缓存：并发未命中时只回源一次，避免缓存击穿（N-04）。"""
+        return await get_or_load(key, loader, ttl=CACHE_TTL)
 
     async def _net_amount(
         self,

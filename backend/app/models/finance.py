@@ -49,7 +49,6 @@ from app.models.mixins import (  # 公共字段 Mixin 与跨库主键类型
     VersionMixin,  # version 乐观锁
 )
 
-
 # 核销明细表继承链：有审计与软删，但无乐观锁 version（明细随主表控制并发）
 _ITEM_MIXINS = (TimestampMixin, UserMixin, SoftDeleteMixin, TenantMixin)
 
@@ -86,6 +85,24 @@ class FinReceivable(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, Te
         ),
         # 冲减后 amount 必须保持非负，数据库层兜底
         CheckConstraint("amount >= 0", name="ck_receivable_amount_nonnegative"),
+        # N-04：应收列表默认按 tenant_id + is_deleted 过滤后以 bill_date 倒序分页，
+        # 既有索引均以 customer_id / source_no 打头，无法支撑默认排序
+        Index(
+            "idx_receivable_tenant_alive",
+            "tenant_id",
+            "bill_date",
+            "id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        # N-04：账龄与逾期统计按到期日筛选未结清行
+        Index(
+            "idx_receivable_tenant_due",
+            "tenant_id",
+            "due_date",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
         # 已收不能超过应收金额，避免已收大于应收导致账实不符
         CheckConstraint("received_amount <= amount", name="ck_receivable_received_le_amount"),
         # 已收非负
@@ -143,6 +160,23 @@ class FinPayable(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, Tenan
         ),
         # 冲减后 amount 必须保持非负
         CheckConstraint("amount >= 0", name="ck_payable_amount_nonnegative"),
+        # N-04：应付列表默认按 tenant_id + is_deleted 过滤后以 bill_date 倒序分页
+        Index(
+            "idx_payable_tenant_alive",
+            "tenant_id",
+            "bill_date",
+            "id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        # N-04：账龄与逾期统计按到期日筛选未结清行
+        Index(
+            "idx_payable_tenant_due",
+            "tenant_id",
+            "due_date",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
         # 已付不能超过应付金额，避免已付大于应付导致账实不符
         CheckConstraint("paid_amount <= amount", name="ck_payable_paid_le_amount"),
         # 已付非负

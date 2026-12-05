@@ -26,6 +26,7 @@ from sqlalchemy import (  # SQLAlchemy 列类型与约束构件
     Numeric,  # NUMERIC 精确小数，金额/数量专用
     SmallInteger,  # SMALLINT，状态类小整数
     String,  # 变长字符串
+    text,  # 原样 SQL 片段，用于部分索引的 WHERE 条件
 )
 from sqlalchemy.orm import Mapped, mapped_column  # SQLAlchemy 2.0 类型化映射写法
 
@@ -38,7 +39,6 @@ from app.models.mixins import (  # 公共字段 Mixin 与跨库主键类型
     UserMixin,  # created_by / updated_by
     VersionMixin,  # version 乐观锁
 )
-
 
 # 明细表公共继承链：有审计与软删，但无乐观锁 version（设计文档第 2 节例外规则）
 _ITEM_MIXINS = (TimestampMixin, UserMixin, SoftDeleteMixin, TenantMixin)
@@ -124,6 +124,24 @@ class SalOrder(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, TenantM
     __table_args__ = (
         Index("uq_sal_order_no", "order_no", unique=True),  # 订单号唯一
         Index("idx_sal_order_customer", "customer_id"),  # 按客户筛选与信用校验
+        # N-04：列表默认按 tenant_id + is_deleted 过滤后以 order_no 倒序分页
+        Index(
+            "idx_sal_order_tenant_alive",
+            "tenant_id",
+            "order_no",
+            "id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        # N-04：状态 + 下单日期区间是订单列表与销售报表的高频组合
+        Index(
+            "idx_sal_order_tenant_status_date",
+            "tenant_id",
+            "status",
+            "order_date",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
         CheckConstraint("total_amount >= 0", name="ck_sal_order_total_nonnegative"),  # 金额非负
         CheckConstraint("tax_amount >= 0", name="ck_sal_order_tax_nonnegative"),  # 税额非负
         CheckConstraint("discount >= 0", name="ck_sal_order_discount_nonnegative"),  # 折扣非负

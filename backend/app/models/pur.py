@@ -26,6 +26,7 @@ from sqlalchemy import (  # SQLAlchemy 列类型与约束构件
     Numeric,  # NUMERIC 精确小数，金额/数量专用，禁止 float
     SmallInteger,  # SMALLINT，状态/方向类小整数
     String,  # 变长字符串
+    text,  # 原样 SQL 片段，用于部分索引的 WHERE 条件
 )
 from sqlalchemy.orm import Mapped, mapped_column  # SQLAlchemy 2.0 类型化映射写法
 
@@ -38,7 +39,6 @@ from app.models.mixins import (  # 公共字段 Mixin 与跨库主键类型
     UserMixin,  # created_by / updated_by
     VersionMixin,  # version 乐观锁
 )
-
 
 # 明细表公共继承链：有审计与软删，但无乐观锁 version（设计文档第 2 节例外规则）
 _ITEM_MIXINS = (TimestampMixin, UserMixin, SoftDeleteMixin, TenantMixin)
@@ -132,6 +132,25 @@ class PurOrder(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, TenantM
         Index("uq_pur_order_no", "order_no", unique=True),  # 订单号全库唯一，不复用
         Index("idx_pur_order_supplier", "supplier_id"),  # 供应商是列表筛选与应付追溯的高频条件
         Index("idx_pur_order_source_apply", "source_apply_id"),  # 按来源申请单反查订单
+        # N-04：列表默认按 tenant_id + is_deleted 过滤后以 order_no 倒序分页，
+        # 唯一索引 order_no 无法支撑租户内排序，补部分索引覆盖默认列表与状态筛选
+        Index(
+            "idx_pur_order_tenant_alive",
+            "tenant_id",
+            "order_no",
+            "id",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
+        # N-04：状态 + 下单日期区间是订单列表与采购报表的高频组合
+        Index(
+            "idx_pur_order_tenant_status_date",
+            "tenant_id",
+            "status",
+            "order_date",
+            sqlite_where=text("is_deleted = 0"),
+            postgresql_where=text("is_deleted = false"),
+        ),
         CheckConstraint("total_amount >= 0", name="ck_pur_order_total_nonnegative"),  # 金额非负
         CheckConstraint("tax_amount >= 0", name="ck_pur_order_tax_nonnegative"),  # 税额非负
     )

@@ -56,6 +56,10 @@ class Settings(BaseSettings):
 
     LOG_LEVEL: str = "INFO"
 
+    # 慢查询日志（N-04）：执行耗时超过阈值的 SQL 记 WARNING，参数不落盘
+    SLOW_QUERY_LOG_ENABLED: bool = True
+    SLOW_QUERY_THRESHOLD_MS: int = 1000
+
     # None 时按环境推导：production 开启 Secure Cookie，开发/测试关闭
     COOKIE_SECURE: bool | None = None
 

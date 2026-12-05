@@ -338,10 +338,29 @@ class InventoryRepository(BaseRepository[InvStock]):
         注意：不能复用父类 paginate_rows —— 它会对 self.model（inv_stock）追加
         tenant_id 过滤，而本查询主表是 inv_stock_flow，两者无关联会造成笛卡尔积。
         因此这里显式自行分页，租户条件已在 build_flow_query 的 WHERE 中给出。
+
+        N-04 性能：count 查询避免Outer JOIN  subquery——10 万行流水下
+        带 JOIN 的子查询计数比直接 count 主表慢一个数量级。
         """
         stmt = self.build_flow_query(query)
-        # 总数：以相同条件语句作为子查询计数，避免手拼 SQL
-        count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
+        # 总数：优先直接 count 主表（不含 Outer JOIN），仅在关键字筛选时需要 JOIN
+        if query.keyword:
+            count_stmt = select(func.count()).select_from(stmt.order_by(None).subquery())
+        else:
+            count_stmt = select(func.count(InvStockFlow.id)).where(
+                InvStockFlow.tenant_id == self.tenant_id
+            )
+            if query.warehouse_id is not None:
+                count_stmt = count_stmt.where(InvStockFlow.warehouse_id == query.warehouse_id)
+            if query.goods_id is not None:
+                count_stmt = count_stmt.where(InvStockFlow.goods_id == query.goods_id)
+            if query.flow_type is not None:
+                count_stmt = count_stmt.where(InvStockFlow.flow_type == query.flow_type)
+            if query.direction is not None:
+                count_stmt = count_stmt.where(InvStockFlow.direction == query.direction)
+            if query.source_no:
+                count_stmt = count_stmt.where(InvStockFlow.source_no == query.source_no)
+            count_stmt = apply_biz_time_range(count_stmt, query.start_date, query.end_date)
         total = int((await self._db.execute(count_stmt)).scalar_one())
         # 分页：offset 由 page/pageSize 推导，page >= 1 已由 Schema 保证
         offset = (query.page - 1) * query.page_size
@@ -365,5 +384,3 @@ def apply_biz_time_range(
         # 加 1 天实现“包含结束当日全天”，与 biz_time（timestamptz）比较时左闭右开
         stmt = stmt.where(InvStockFlow.biz_time < end_date + timedelta(days=1))
     return stmt
-
-

@@ -149,6 +149,29 @@ class SalOrderRepository(BaseRepository[SalOrder]):
         value = await self.db.scalar(stmt)
         return Decimal(value or 0)
 
+    async def shipped_amount_map(self, order_ids: list[int]) -> dict[int, Decimal]:
+        """批量聚合多个订单的已确认出库金额（N-04：避免信用汇总逐单查询的 N+1）。
+
+        口径与 shipped_amount 完全一致，只是不在 Python 侧逐单发 SQL，
+        而是一次 GROUP BY 取回；未命中的订单视为 0，由调用方自行补默认值。
+        """
+        if not order_ids:
+            return {}
+        stmt = (
+            select(SalOutbound.order_id, func.sum(SalOutbound.total_amount))
+            .select_from(SalOutbound)
+            .where(
+                SalOutbound.order_id.in_(order_ids),
+                SalOutbound.status == 1,
+                SalOutbound.is_deleted.is_(False),
+            )
+            .group_by(SalOutbound.order_id)
+        )
+        if self.tenant_id is not None:
+            stmt = stmt.where(SalOutbound.tenant_id == self.tenant_id)
+        rows = (await self.db.execute(stmt)).all()
+        return {int(row[0]): Decimal(row[1] or 0) for row in rows}
+
     async def soft_delete_items(self, order_id: int, operator_id: int) -> None:
         """明细整体替换/删除单据前的软删：UPDATE is_deleted，保留历史行便于追溯。
 
