@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     SLOW_QUERY_LOG_ENABLED: bool = True
     SLOW_QUERY_THRESHOLD_MS: int = 1000
 
+    # 应用版本号：用于 /metrics 的 app_info 标签与 Sentry 的 release 标识
+    APP_VERSION: str = "1.0.0"
+
+    # N-06 监控：Sentry 异常上报。DSN 留空表示不启用，不影响应用启动
+    SENTRY_DSN: str | None = None
+    # 性能采样率：只跟踪该比例的请求，控制上报量
+    SENTRY_TRACES_SAMPLE_RATE: float = 0.1
+
     # None 时按环境推导：production 开启 Secure Cookie，开发/测试关闭
     COOKIE_SECURE: bool | None = None
 

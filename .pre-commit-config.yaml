@@ -34,7 +34,12 @@ repos:
       - id: check-merge-conflict
       - id: check-toml
       - id: check-yaml
-        exclude: ^backend/alembic/
+        exclude: '^backend/alembic/|(^|/)pnpm-lock\.yaml$'
+      # pnpm 12 将包管理器锁定信息与应用依赖写入不同的 YAML 文档。
+      - id: check-yaml
+        name: check pnpm lockfile YAML
+        files: '(^|/)pnpm-lock\.yaml$'
+        args: [--allow-multiple-documents]
       # 禁止提交调试残留：print / pdb / breakpoint
       - id: no-commit-to-branch
         args: [--branch, main, "--branch=main"]

@@ -7,10 +7,10 @@ from sqlalchemy.pool import NullPool
 
 from app.core.config import settings
 
-
 # 判断是否为SQLite数据库（使用URL解析避免子串误判）
 try:
     from sqlalchemy.engine.url import make_url
+
     db_url = make_url(settings.DATABASE_URL)
     is_sqlite = db_url.drivername == "sqlite"
 except Exception:
@@ -60,9 +60,9 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 def get_pool_status() -> dict:
     """获取连接池状态，用于监控。"""
     pool = engine.pool
-    if pool is None:
+    if isinstance(pool, NullPool):
         return {"status": "disabled (testing)"}
-    
+
     return {
         "status": "active",
         "size": pool.size(),

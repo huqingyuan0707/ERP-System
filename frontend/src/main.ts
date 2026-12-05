@@ -9,6 +9,8 @@ import router from './router'
 import permDirective from '@/directives/permission'
 import { startIdleGuard } from '@/composables/useIdleTimeout'
 import { useUserStore } from '@/stores/user'
+import http from '@/utils/request'
+import { initSentry, installAxiosErrorReporter } from '@/utils/sentry'
 
 import 'element-plus/dist/index.css'
 import '@/styles/index.css'
@@ -26,6 +28,12 @@ app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
 const userStore = useUserStore()
+
+// 初始化 Sentry 监控：必须在 mount 之前，Vue 集成才能接管组件异常（渲染白屏也能被捕获）
+initSentry(app, router, () => userStore.user?.id ?? null)
+// 接口错误上报：只报 5xx 与网络错误，401/403/404 等 4xx 属正常业务分支不上报
+installAxiosErrorReporter(http)
+
 startIdleGuard(() => {
   if (!userStore.token) return
   void userStore.logout().then(() => {

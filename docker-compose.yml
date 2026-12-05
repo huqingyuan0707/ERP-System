@@ -27,7 +27,7 @@ services:
     restart: unless-stopped
 
   minio:
-    image: minio/minio
+    image: ${MINIO_IMAGE:-minio/minio}
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_USER}
@@ -118,7 +118,7 @@ services:
         condition: service_healthy
       minio:
         condition: service_healthy
-    command: gunicorn app.main:app -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000 -w 4
+    command: gunicorn app.main:app -c /app/gunicorn.conf.py -k uvicorn.workers.UvicornWorker -b 0.0.0.0:8000 -w 4
     healthcheck:
       test:
         - CMD-SHELL
@@ -185,6 +185,8 @@ services:
     volumes:
       - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - ./nginx/certs:/etc/nginx/certs:ro
+      # 备份指标目录：只读挂载，让 nginx 把 erp_backup.prom 静态暴露给 Prometheus 抓取
+      - ./backups:/backups:ro
     depends_on:
       cert-init:
         condition: service_completed_successfully
@@ -201,7 +203,72 @@ services:
       retries: 5
     restart: unless-stopped
 
+  # 监控栈：Prometheus 抓取后端指标与备份指标，Alertmanager 分发告警，Grafana 展示看板
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      # 允许通过 HTTP /-/reload 热加载配置与规则，避免每次改规则都要重启容器
+      - "--web.enable-lifecycle"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/rules:/etc/prometheus/rules:ro
+      - promdata:/prometheus
+    ports:
+      - "9090:9090"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    # Alertmanager 不解析环境变量，所以先在容器内把 webhook 占位符渲染成真实地址再启动
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        if [ -n "$$ALERT_WEBHOOK_URL" ]; then
+          sed "s|__ALERT_WEBHOOK_URL__|$$ALERT_WEBHOOK_URL|g" /etc/alertmanager/alertmanager.template.yml > /tmp/alertmanager.yml
+        else
+          # 未配置值班 webhook 时写入一个必然失败的本地地址：配置合法、容器可启动，但不会真发告警
+          sed "s|__ALERT_WEBHOOK_URL__|http://127.0.0.1:9/disabled|g" /etc/alertmanager/alertmanager.template.yml > /tmp/alertmanager.yml
+        fi
+        exec /bin/alertmanager --config.file=/tmp/alertmanager.yml --storage.path=/alertmanager
+    environment:
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+    volumes:
+      - ./deploy/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.template.yml:ro
+      - alertdata:/alertmanager
+    ports:
+      - "9093:9093"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      # 管理员密码从 .env 读取，未配置时回落到占位值，投产前必须覆盖
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_me}
+      # 关闭自助注册，避免任何人都能创建账号查看运维数据
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    ports:
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
 volumes:
   pgdata:
   redisdata:
   miniodata:
+  # 监控栈数据卷：Prometheus 时序数据、Alertmanager 静默状态、Grafana 数据库
+  promdata:
+  alertdata:
+  grafanadata:

@@ -7,6 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from app.core.sentry import capture_exception
 
 logger = logging.getLogger("app.exception")
 
@@ -41,6 +42,9 @@ def _http_status(code: int) -> int:
 
 
 async def app_exception_handler(request: Request, exc: AppException) -> JSONResponse:
+    if exc.code >= ErrorCode.SERVER_ERROR:
+        # 5xx 级别的业务异常同样属于服务端故障，需要上报以便定位
+        capture_exception(exc)
     return JSONResponse(
         status_code=_http_status(exc.code),
         content={"code": exc.code, "message": exc.message, "data": exc.data},
@@ -63,9 +67,7 @@ async def validation_exception_handler(
     )
 
 
-async def http_exception_handler(
-    request: Request, exc: StarletteHTTPException
-) -> JSONResponse:
+async def http_exception_handler(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     """将 404/405 等 Starlette HTTP 异常统一为 {code,message,data}。
 
     401/403 已在鉴权依赖中以 AppException 抛出，这里兜底其它状态码。
@@ -88,6 +90,8 @@ async def http_exception_handler(
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """兜底未捕获异常，避免泄露堆栈，返回 500 统一结构。"""
     logger.exception("未处理的服务器异常: %s %s", request.method, request.url.path)
+    # 上报未捕获异常到 Sentry；未启用 Sentry 时该调用为空操作
+    capture_exception(exc)
     return JSONResponse(
         status_code=ErrorCode.SERVER_ERROR,
         content={"code": ErrorCode.SERVER_ERROR, "message": "服务器内部错误", "data": None},

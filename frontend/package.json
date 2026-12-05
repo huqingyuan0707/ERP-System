@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",
+    "@sentry/vue": "^11.23.0",
     "axios": "^1.7.7",
     "echarts": "^5.5.1",
     "element-plus": "^2.8.8",
@@ -24,19 +25,20 @@
     "vue-router": "^4.4.5"
   },
   "devDependencies": {
+    "@sentry/vite-plugin": "^11.23.0",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "@vitejs/plugin-vue": "^5.2.0",
+    "@vue/test-utils": "^2.4.6",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^9.1.0",
     "eslint-plugin-vue": "^9.31.0",
+    "jsdom": "^25.0.1",
     "prettier": "^3.3.3",
     "typescript": "~5.6.3",
     "vite": "^5.4.11",
-    "vue-eslint-parser": "^9.4.3",
-    "vue-tsc": "^2.1.10",
     "vitest": "^2.1.8",
-    "@vue/test-utils": "^2.4.6",
-    "jsdom": "^25.0.1"
+    "vue-eslint-parser": "^9.4.3",
+    "vue-tsc": "^2.1.10"
   }
 }

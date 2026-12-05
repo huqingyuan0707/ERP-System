@@ -7,14 +7,16 @@ Loki / ELK 中按同一个 ID 检索。实现只依赖标准库 contextvars，�
 from __future__ import annotations
 
 import logging
+import re
 import uuid
 from contextvars import ContextVar
 
-from starlette.middleware.base import BaseHTTPMiddleware
-from starlette.requests import Request
-from starlette.types import ASGIApp
+from fastapi import FastAPI
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 TRACE_ID_HEADER = "X-Trace-Id"
+_SAFE_TRACE_ID = re.compile(r"[A-Za-z0-9._:-]{1,64}")
 
 _trace_id: ContextVar[str | None] = ContextVar("trace_id", default=None)
 
@@ -41,22 +43,37 @@ class TraceIdFilter(logging.Filter):
         return True
 
 
-class TraceIdMiddleware(BaseHTTPMiddleware):
+class TraceIdMiddleware:
     """为每个请求分配 trace_id，并回写到响应头。
 
     客户端已携带 X-Trace-Id 时沿用（便于网关/前端串联），否则新生成。
     """
 
     def __init__(self, app: ASGIApp) -> None:
-        super().__init__(app)
+        self.app = app
 
-    async def dispatch(self, request: Request, call_next):  # type: ignore[no-untyped-def]
-        incoming = request.headers.get(TRACE_ID_HEADER, "").strip()
-        trace_id = incoming[:64] if incoming else new_trace_id()
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        incoming = Headers(scope=scope).get(TRACE_ID_HEADER, "").strip()[:64]
+        trace_id = incoming if _SAFE_TRACE_ID.fullmatch(incoming) else new_trace_id()
+
+        async def send_with_trace_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                MutableHeaders(scope=message)[TRACE_ID_HEADER] = trace_id
+            await send(message)
+
         token = _trace_id.set(trace_id)
         try:
-            response = await call_next(request)
+            await self.app(scope, receive, send_with_trace_id)
         finally:
             _trace_id.reset(token)
-        response.headers[TRACE_ID_HEADER] = trace_id
-        return response
+
+
+class TracedFastAPI(FastAPI):
+
+    def build_middleware_stack(self) -> ASGIApp:
+        # 必须包在 Starlette 的 ServerErrorMiddleware 外面，才能覆盖兜底 500。
+        return TraceIdMiddleware(super().build_middleware_stack())

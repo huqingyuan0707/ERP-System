@@ -1,0 +1,15 @@
+# Grafana 数据源自动装配：容器启动时自动注册 Prometheus，免去手工添加数据源
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    # uid 必须与看板 JSON 中 datasource.uid 保持一致，否则看板找不到数据源
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      # 与 Prometheus 抓取间隔一致，避免 Grafana 自身算出超出服务端精度的长周期速率
+      timeInterval: 15s

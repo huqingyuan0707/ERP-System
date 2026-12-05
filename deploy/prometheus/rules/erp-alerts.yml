@@ -1,0 +1,64 @@
+# ERP 告警规则（需求 N-06）
+# 覆盖：5xx 错误率 > 1%、P95 > 2s、Celery 队列积压 > 100、备份超 24 小时未成功、备份失败。
+groups:
+  # 后端接口相关告警
+  - name: erp-service
+    interval: 30s
+    rules:
+      - alert: ERPHighErrorRate
+        expr: "(sum(rate(http_errors_total[5m])) / (sum(rate(http_requests_total[5m])) or vector(0))) > 0.01"
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "接口 5xx 错误率过高"
+          description: "最近 5 分钟 5xx 错误率为 {{ $value | humanizePercentage }}，已持续超过 1%（阈值 1%）。请检查后端日志与数据库连接。"
+
+      - alert: ERPHighLatencyP95
+        expr: "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 2"
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "接口 P95 响应时间过高"
+          description: "最近 5 分钟 P95 响应时间为 {{ $value }} 秒，已持续超过 2 秒（阈值 2s）。请优先排查慢 SQL 与外部接口调用。"
+
+      - alert: ERPCeleryQueueBacklog
+        expr: "celery_queue_depth > 100"
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Celery 队列积压"
+          description: "队列 {{ $labels.queue }} 当前积压 {{ $value }} 个任务（阈值 100），已持续 10 分钟。请扩容 celery-worker 或排查任务处理耗时。"
+
+  # 备份相关告警：数据来自备份脚本产出的静态指标文件
+  - name: erp-backup
+    interval: 30s
+    rules:
+      - alert: ERPBackupStale
+        expr: "time() - erp_backup_last_success_timestamp_seconds > 86400"
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "备份超过 24 小时未成功"
+          description: "最近一次成功备份距今 {{ $value | humanizeDuration }}，超过 24 小时阈值。请立即检查 backup 服务状态与备份目录可写性。"
+
+      - alert: ERPBackupMetricsMissing
+        expr: "absent(erp_backup_last_success_timestamp_seconds)"
+        for: 30m
+        labels:
+          severity: critical
+        annotations:
+          summary: "备份指标缺失"
+          description: "Prometheus 已 30 分钟未抓到备份指标文件，通常是 backup 服务未运行或备份目录不可写，请检查 backup 容器状态。"
+
+      - alert: ERPBackupFailure
+        expr: "increase(erp_backup_failures_total[1h]) > 0"
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "备份任务失败"
+          description: "最近 1 小时内发生 {{ $value }} 次备份失败。请查看 backups/backup.log 中的具体错误信息。"

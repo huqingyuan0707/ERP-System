@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { clearToken, getCsrfToken, getTenantId, getToken, setCsrfToken, setToken } from './request'
 

@@ -1,0 +1,43 @@
+# Alertmanager 配置：负责把 Prometheus 产生的告警按严重级别分组后分发出去。
+global:
+  # 告警恢复后等待多久再发送"已恢复"通知
+  resolve_timeout: 5m
+
+route:
+  # 未命中任何子路由的告警统一走 default 接收器，避免告警被丢弃
+  receiver: default
+  # 按告警名与严重级别分组：同一类问题不会被拆成一堆通知
+  group_by:
+    - alertname
+    - severity
+  # 首次成组通知前的等待时间：让抖动告警有机会自行恢复
+  group_wait: 30s
+  # 同组内新增告警的通知间隔
+  group_interval: 5m
+  # 同一告警的重复通知间隔
+  repeat_interval: 4h
+  routes:
+    # 严重告警需要更快送达，因此缩短等待与重复间隔
+    - matchers:
+        - severity = "critical"
+      receiver: default
+      group_wait: 10s
+      group_interval: 2m
+      repeat_interval: 1h
+    # 警告级告警按默认节奏通知即可
+    - matchers:
+        - severity = "warning"
+      receiver: default
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+
+receivers:
+  - name: default
+    webhook_configs:
+      # 占位符由容器启动脚本渲染为 .env 中的 ALERT_WEBHOOK_URL：
+      # Alertmanager 自身不解析环境变量，必须在启动前用 sed 替换。
+      # 未配置 ALERT_WEBHOOK_URL 时会替换成一个必然失败的本地地址，
+      # 这样配置依然合法（容器能启动），但不会真的把告警发出去。
+      - url: "__ALERT_WEBHOOK_URL__"
+        send_resolved: true

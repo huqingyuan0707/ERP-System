@@ -51,6 +51,8 @@ describe('user store', () => {
         accessToken: 'test-token',
         csrfToken: 'test-csrf',
         tenantId: 1,
+        tokenType: 'bearer',
+        expiresIn: 7200,
       })
 
       const store = useUserStore()

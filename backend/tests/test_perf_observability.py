@@ -8,7 +8,8 @@ import pytest
 from sqlalchemy import text
 
 from app.core.config import settings
-from app.core.context import get_trace_id, new_trace_id, set_trace_id
+from app.core.context import TracedFastAPI, TraceIdFilter, get_trace_id, new_trace_id, set_trace_id
+from app.core.exceptions import register_exception_handlers
 from app.core.slow_query import _summarize, install_slow_query_logging
 from app.db.session import engine
 from app.main import app
@@ -52,6 +53,43 @@ def test_set_trace_id_roundtrip() -> None:
     assert get_trace_id() == token
     set_trace_id(None)
     assert get_trace_id() is None
+
+
+@pytest.mark.parametrize("incoming", ["frontend-500-probe", None])
+def test_unhandled_500_keeps_one_trace_id(
+    incoming: str | None, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    probe = TracedFastAPI()
+    register_exception_handlers(probe)
+    sentry_ids = []
+    monkeypatch.setattr(
+        "app.core.exceptions.capture_exception", lambda exc: sentry_ids.append(get_trace_id())
+    )
+
+    @probe.get("/failure")
+    async def fail() -> None:
+        raise RuntimeError("synthetic failure")
+
+    async def call() -> httpx.Response:
+        transport = httpx.ASGITransport(app=probe, raise_app_exceptions=False)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            headers = {"X-Trace-Id": incoming} if incoming else {}
+            response = await client.get("/failure", headers=headers)
+        assert get_trace_id() is None
+        return response
+
+    trace_filter = TraceIdFilter()
+    caplog.handler.addFilter(trace_filter)
+    try:
+        response = asyncio.run(call())
+    finally:
+        caplog.handler.removeFilter(trace_filter)
+
+    assert response.status_code == 500
+    trace_id = response.headers["X-Trace-Id"]
+    assert trace_id == incoming if incoming else len(trace_id) == 32
+    assert [r.trace_id for r in caplog.records if r.name == "app.exception"] == [trace_id]
+    assert sentry_ids == [trace_id]
 
 
 def test_summarize_extracts_operation_and_table() -> None:
