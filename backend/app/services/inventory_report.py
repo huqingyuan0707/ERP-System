@@ -27,7 +27,6 @@ from app.schemas.inventory_report import (
     InventoryReportTotals,
 )
 
-
 DEFAULT_AGED_DAYS = 90
 
 

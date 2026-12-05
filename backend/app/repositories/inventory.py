@@ -19,7 +19,6 @@ from app.models.inventory import InvStock, InvStockFlow
 from app.repositories.base import BaseRepository
 from app.schemas.inventory import FlowQuery, StockQuery
 
-
 # 库存金额与流水金额的展示精度：金额统一 2 位小数（与库内 Numeric(18,2) 口径一致）
 AMOUNT_SCALE = 2
 # 库存下限判断：只有商品配置了下限（stock_lower > 0）才参与比较，否则视为不限
