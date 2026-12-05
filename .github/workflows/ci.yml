@@ -34,14 +34,15 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          pip install pytest-cov
 
       - name: Import backend
         working-directory: ./backend
         run: python -c "from app.main import app; from app.db.init_db import init_db"
 
-      - name: Run tests with isolated temporary SQLite
+      - name: Run tests with coverage gate (>= 70%)
         working-directory: ./backend
-        run: python -m pytest tests/ -v -m "not postgres"
+        run: python -m pytest tests/ -v -m "not postgres" --cov=app --cov-report=term-missing --cov-fail-under=70
 
   postgres:
     # This service creates a fresh erp_test database for every job. PostgreSQL
@@ -205,5 +206,7 @@ jobs:
         run: pnpm exec vue-tsc --noEmit -p tsconfig.json
       - name: Lint frontend without modifying files
         run: pnpm exec eslint . --ext .ts,.vue --no-fix
+      - name: Run frontend unit tests
+        run: pnpm exec vitest run
       - name: Build frontend
         run: pnpm run build
