@@ -13,7 +13,6 @@ import pytest
 
 from app.main import app
 
-
 SNAPSHOT_PATH = Path(__file__).resolve().parents[1] / "tests" / "snapshots" / "openapi_schema.json"
 
 
@@ -45,7 +44,6 @@ def test_openapi_schema_snapshot(current_schema: dict, snapshot_schema: dict | N
         SNAPSHOT_PATH.parent.mkdir(parents=True, exist_ok=True)
         SNAPSHOT_PATH.write_text(_canonical(current_schema), encoding="utf-8")
         pytest.skip("首次运行，已创建快照；请提交 tests/snapshots/openapi_schema.json")
-
 
     actual = _canonical(current_schema)
     expected = _canonical(snapshot_schema)

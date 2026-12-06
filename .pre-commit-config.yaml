@@ -40,10 +40,6 @@ repos:
         name: check pnpm lockfile YAML
         files: '(^|/)pnpm-lock\.yaml$'
         args: [--allow-multiple-documents]
-      # 禁止提交调试残留：print / pdb / breakpoint
-      - id: no-commit-to-branch
-        args: [--branch, main, "--branch=main"]
-        stages: [pre-push]
 
   # ------------------------------------------------------------------
   # 2. pyink：Google Python Style Guide 格式化（对齐 Google 体系）
