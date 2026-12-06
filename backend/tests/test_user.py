@@ -24,7 +24,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"
@@ -47,9 +46,7 @@ def _auth(token: str) -> dict[str, str]:
 
 
 async def _login_token(client: httpx.AsyncClient, username: str, password: str) -> str:
-    resp = await client.post(
-        f"{API}/auth/login", json={"username": username, "password": password}
-    )
+    resp = await client.post(f"{API}/auth/login", json={"username": username, "password": password})
     assert resp.status_code == 200, resp.text
     return str(resp.json()["data"]["accessToken"])
 
@@ -93,9 +90,7 @@ async def _create_user(
     )
 
 
-async def _cleanup(
-    username: str, role_id: int | None = None, dept_id: int | None = None
-) -> None:
+async def _cleanup(username: str, role_id: int | None = None, dept_id: int | None = None) -> None:
     async with AsyncSessionLocal() as session:
         user = (
             await session.execute(select(SysUser).where(SysUser.username == username))
@@ -152,9 +147,7 @@ async def _scenario_create_with_role() -> None:
             assert me.status_code == 200, me.text
             assert me.json()["data"]["roles"] == [role_code]
 
-            detail = await client.get(
-                f"{API}/sys/users/{user_id}", headers=_auth(admin_token)
-            )
+            detail = await client.get(f"{API}/sys/users/{user_id}", headers=_auth(admin_token))
             assert detail.status_code == 200, detail.text
             detail_data = detail.json()["data"]
             assert detail_data["roleIds"] == [role_id]
@@ -188,9 +181,7 @@ async def _scenario_duplicate_and_invalid_refs() -> None:
             duplicate = await _create_user(client, admin_token, username)
             assert duplicate.status_code == 409, duplicate.text
 
-            bad_dept = await _create_user(
-                client, admin_token, f"d{suffix}", dept_id=999_999_999
-            )
+            bad_dept = await _create_user(client, admin_token, f"d{suffix}", dept_id=999_999_999)
             assert bad_dept.status_code == 422, bad_dept.text
 
             bad_role = await _create_user(
@@ -358,9 +349,7 @@ async def _scenario_oper_log() -> None:
             )
             assert reset.status_code == 200, reset.text
 
-            deleted = await client.delete(
-                f"{API}/sys/users/{user_id}", headers=_auth(admin_token)
-            )
+            deleted = await client.delete(f"{API}/sys/users/{user_id}", headers=_auth(admin_token))
             assert deleted.status_code == 200, deleted.text
 
             async with AsyncSessionLocal() as session:
@@ -390,9 +379,7 @@ async def _scenario_soft_delete() -> None:
             assert created.status_code == 200, created.text
             user_id = int(created.json()["data"]["id"])
 
-            deleted = await client.delete(
-                f"{API}/sys/users/{user_id}", headers=_auth(admin_token)
-            )
+            deleted = await client.delete(f"{API}/sys/users/{user_id}", headers=_auth(admin_token))
             assert deleted.status_code == 200, deleted.text
 
             listing = await client.get(

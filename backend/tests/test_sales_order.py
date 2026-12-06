@@ -30,7 +30,7 @@ from app.core.security import hash_password
 from app.db.session import AsyncSessionLocal
 from app.main import app
 from app.models.base_data import BdCustomer, BdGoods
-from app.models.finance import FinPayable, FinReceivable
+from app.models.finance import FinReceivable
 from app.models.sal import SalOrder, SalOrderItem, SalQuotation, SalQuotationItem
 from app.models.sys import (
     SysDept,

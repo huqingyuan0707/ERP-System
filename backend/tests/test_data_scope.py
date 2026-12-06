@@ -24,7 +24,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"

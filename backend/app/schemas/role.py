@@ -28,9 +28,7 @@ class RoleUpdate(BaseModel):
 class RoleOut(BaseModel):
     """角色出参。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     code: str

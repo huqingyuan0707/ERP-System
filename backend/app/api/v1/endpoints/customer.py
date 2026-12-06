@@ -17,7 +17,6 @@ from app.schemas.customer import (
 from app.services.customer import CustomerService
 from app.services.idempotency import IdempotencyService
 
-
 router = APIRouter(prefix="/base", tags=["基础资料-客户"])
 
 

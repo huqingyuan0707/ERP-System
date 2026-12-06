@@ -8,7 +8,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import Base
 
-
 ModelT = TypeVar("ModelT", bound=Base)
 
 
@@ -38,11 +37,7 @@ class BaseRepository(Generic[ModelT]):
         return result.scalar_one_or_none()
 
     async def add(self, obj: ModelT) -> ModelT:
-        if (
-            self.tenant_id is not None
-            and hasattr(obj, "tenant_id")
-            and obj.tenant_id is None
-        ):
+        if self.tenant_id is not None and hasattr(obj, "tenant_id") and obj.tenant_id is None:
             obj.tenant_id = self.tenant_id  # type: ignore[attr-defined]
         self.db.add(obj)
         await self.db.flush()

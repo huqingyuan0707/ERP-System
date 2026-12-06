@@ -26,7 +26,6 @@ from app.services.config import ConfigService
 from app.utils.code_gen import format_code, next_seq_from_code
 from app.utils.pagination import paginate_result
 
-
 CUSTOMER_CODE_PREFIX = "CUS"
 OPER_MODULE = "基础资料"
 

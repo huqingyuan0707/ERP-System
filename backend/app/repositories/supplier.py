@@ -16,7 +16,6 @@ from app.models.finance import FinPayable  # 应付表 fin_payable，用于应�
 from app.repositories.base import BaseRepository  # 复用数据库会话与分页等通用操作。
 from app.schemas.supplier import SupplierQuery  # 供应商列表的分页、关键字和状态参数。
 
-
 # 采购订单中表示"已结清"的状态；其余状态都属于未结采购订单，供应商不可删除。
 CLOSED_ORDER_STATUSES = ("完成", "关闭")
 

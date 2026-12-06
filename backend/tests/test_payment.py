@@ -39,7 +39,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"
@@ -158,9 +157,7 @@ async def _create_payment(
     idempotency_key: str | None = None,
 ) -> httpx.Response:
     """创建付款单（返回原始响应，供状态码断言）。"""
-    extra_headers = (
-        {"Idempotency-Key": idempotency_key} if idempotency_key else {}
-    )
+    extra_headers = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
     return await client.post(
         f"{API}/finance/payments",
         headers={**headers, **extra_headers},
@@ -183,9 +180,7 @@ async def _writeoff(
     idempotency_key: str | None = None,
 ) -> httpx.Response:
     """付款核销（返回原始响应，供状态码断言）。"""
-    extra_headers = (
-        {"Idempotency-Key": idempotency_key} if idempotency_key else {}
-    )
+    extra_headers = {"Idempotency-Key": idempotency_key} if idempotency_key else {}
     return await client.post(
         f"{API}/finance/payments/{payment_id}/writeoff",
         headers={**headers, **extra_headers},
@@ -595,6 +590,9 @@ def test_payment_permissions_403() -> None:
 
     async def _scenario() -> None:
         supplier_id = await _create_supplier("付款权限供应商")
+        # 先置 None：若建用户前流程失败，finally 不引用未赋值变量（pylint E0601）
+        user_id: int | None = None
+        writer_id: int | None = None
         try:
             async with _client() as client:
                 token = await _login_token(client, *ADMIN)
@@ -628,7 +626,12 @@ def test_payment_permissions_403() -> None:
                 resp = await client.get(f"{API}/finance/payments", headers=_auth(writer_token))
                 assert resp.status_code == 403, resp.text
         finally:
-            await _cleanup([supplier_id], [user_id, writer_id], [])
+            # 只清理已成功创建的用户，避免 None/0 进入删除范围
+            await _cleanup(
+                [supplier_id],
+                [u for u in (user_id, writer_id) if u is not None],
+                [],
+            )
 
     _run(_scenario())
 
@@ -638,6 +641,8 @@ def test_payment_data_scope_403() -> None:
 
     async def _scenario() -> None:
         supplier_id = await _create_supplier("付款范围供应商")
+        # 先置 None：若建用户前流程失败，finally 不引用未赋值变量（pylint E0601）
+        self_user_id: int | None = None
         try:
             async with _client() as client:
                 token = await _login_token(client, *ADMIN)
@@ -661,7 +666,12 @@ def test_payment_data_scope_403() -> None:
                 assert resp.status_code == 200, resp.text
                 assert resp.json()["data"]["total"] == 0
         finally:
-            await _cleanup([supplier_id], [self_user_id], [])
+            # 只清理已成功创建的用户，避免 None/0 进入删除范围
+            await _cleanup(
+                [supplier_id],
+                [u for u in (self_user_id,) if u is not None],
+                [],
+            )
 
     _run(_scenario())
 

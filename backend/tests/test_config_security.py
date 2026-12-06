@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 
-
 PRODUCTION_DATABASE_URL = "postgresql+asyncpg://erp:strong-db-password@postgres:5432/erp"
 PRODUCTION_SECRET_KEY = "0123456789abcdef0123456789abcdef"
 PRODUCTION_ADMIN_PASSWORD = "AdminPassword2026"
@@ -58,9 +57,7 @@ def test_development_respects_explicit_debug_value() -> None:
     ("environment", "testing"),
     [("test", False), ("development", True)],
 )
-def test_isolated_test_modes_allow_fixed_secret_and_sqlite(
-    environment: str, testing: bool
-) -> None:
+def test_isolated_test_modes_allow_fixed_secret_and_sqlite(environment: str, testing: bool) -> None:
     config = build_settings(
         ENVIRONMENT=environment,
         TESTING=testing,

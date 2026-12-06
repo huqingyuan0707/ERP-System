@@ -21,7 +21,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-
 pytestmark = pytest.mark.postgres
 
 _TEST_DATABASE_RE = re.compile(
@@ -64,7 +63,6 @@ from app.schemas.inventory import ChangeStockIn, LockStockIn  # noqa: E402
 from app.services.goods import GoodsService  # noqa: E402
 from app.services.idempotency import IdempotencyService  # noqa: E402
 from app.services.inventory import InventoryService  # noqa: E402
-
 
 SessionFactory = async_sessionmaker[AsyncSession]
 Worker = Callable[[AsyncSession], Awaitable[Any]]
@@ -367,9 +365,7 @@ def test_goods_delete_and_unit_change_race_stock_write_without_dirty_state_or_de
                 else:
                     target_unit_id = -1
 
-                async def stock_write(
-                    db: AsyncSession, fixture: dict[str, int] = ids
-                ) -> Any:
+                async def stock_write(db: AsyncSession, fixture: dict[str, int] = ids) -> Any:
                     await db.execute(text("SET LOCAL lock_timeout = '5s'"))
                     return await InventoryService(db, fixture["tenant_id"]).change_stock(
                         _stock_change(

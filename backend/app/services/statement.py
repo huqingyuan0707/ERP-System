@@ -9,7 +9,7 @@
     供应商侧：入库=借方（应付增加），付款核销/退货=贷方。
 """
 
-from datetime import timezone
+from datetime import UTC
 from decimal import Decimal
 from typing import Any
 
@@ -113,10 +113,10 @@ class StatementService:
         for item, receipt in (await self._db.execute(receipt_stmt)).all():
             at = item.writeoff_at
             if at.tzinfo is None:
-                at = at.replace(tzinfo=timezone.utc)
+                at = at.replace(tzinfo=UTC)
             events.append(
                 {
-                    "date": at.astimezone(timezone.utc).date(),
+                    "date": at.astimezone(UTC).date(),
                     "source_no": receipt.receipt_no,
                     "summary": f"收款核销（{item.writeoff_amount}）",
                     "debit": ZERO,
@@ -196,10 +196,10 @@ class StatementService:
             # 核销时间按数据库时区口径取日期；无 tzinfo 时按 UTC 处理
             at = item.writeoff_at
             if at.tzinfo is None:
-                at = at.replace(tzinfo=timezone.utc)
+                at = at.replace(tzinfo=UTC)
             events.append(
                 {
-                    "date": at.astimezone(timezone.utc).date(),
+                    "date": at.astimezone(UTC).date(),
                     "source_no": payment.payment_no,
                     "summary": f"付款核销（{item.writeoff_amount}）",
                     "debit": ZERO,

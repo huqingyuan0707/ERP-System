@@ -25,7 +25,6 @@ from app.schemas.common import PageResult
 from app.schemas.user import UserCreate, UserOut, UserQuery, UserUpdate
 from app.utils.pagination import paginate_result
 
-
 # 系统默认初始密码：重置密码时若前端未提供，则使用这个值
 DEFAULT_RESET_PASSWORD = "123456"
 # 受保护账号：内置超级管理员，禁止被删除或禁用
@@ -41,7 +40,7 @@ class UserService:
         self.db = db
         self.tenant_id = tenant_id
         self.users = UserRepository(db, tenant_id=tenant_id)  # 用户数据访问对象（已按租户隔离）
-        self.oper_logs = OperLogRepository(db)                # 操作日志数据访问对象
+        self.oper_logs = OperLogRepository(db)  # 操作日志数据访问对象
 
     # ------------------------------------------------------------------
     # 查询类
@@ -60,9 +59,7 @@ class UserService:
         # 批量查所有用户的角色映射，一次 SQL 搞定，性能更好
         role_map = await self.users.list_role_ids_map([row.id for row in rows])
         items = [
-            UserOut.model_validate(row).model_copy(
-                update={"role_ids": role_map.get(row.id, [])}
-            )
+            UserOut.model_validate(row).model_copy(update={"role_ids": role_map.get(row.id, [])})
             for row in rows
         ]
         return paginate_result(items, total, query.page, query.page_size)
@@ -115,13 +112,9 @@ class UserService:
             await self.users.replace_roles(user.id, payload.role_ids)  # 写用户-角色关联
         await self._write_log(current_user_id, "新增用户", user.id)
         await self.db.commit()  # 提交事务，用户、角色关联、操作日志一起生效或一起回滚
-        return UserOut.model_validate(user).model_copy(
-            update={"role_ids": list(payload.role_ids)}
-        )
+        return UserOut.model_validate(user).model_copy(update={"role_ids": list(payload.role_ids)})
 
-    async def update_user(
-        self, user_id: int, payload: UserUpdate, current_user_id: int
-    ) -> UserOut:
+    async def update_user(self, user_id: int, payload: UserUpdate, current_user_id: int) -> UserOut:
         """修改用户（部分更新）。
 
         业务规则：
@@ -163,12 +156,8 @@ class UserService:
         await self._write_log(current_user_id, "修改用户", user_id)
         await self.db.commit()
         await self.db.refresh(user)  # 从数据库刷新最新状态（如自增主键、默认值等）
-        new_role_ids = (
-            role_ids if role_ids is not None else await self.users.list_role_ids(user_id)
-        )
-        return UserOut.model_validate(user).model_copy(
-            update={"role_ids": list(new_role_ids)}
-        )
+        new_role_ids = role_ids if role_ids is not None else await self.users.list_role_ids(user_id)
+        return UserOut.model_validate(user).model_copy(update={"role_ids": list(new_role_ids)})
 
     async def delete_user(self, user_id: int, current_user_id: int) -> None:
         """删除用户（逻辑删除，软删）。
@@ -255,6 +244,4 @@ class UserService:
             return
         missing = sorted(set(role_ids) - await self.users.existing_role_ids(role_ids))
         if missing:
-            raise AppException(
-                ErrorCode.VALIDATION_ERROR, f"角色不存在: {missing}", data=missing
-            )
+            raise AppException(ErrorCode.VALIDATION_ERROR, f"角色不存在: {missing}", data=missing)

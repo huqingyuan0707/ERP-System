@@ -14,7 +14,6 @@ from app.repositories.dept import DeptRepository
 from app.schemas.dept import DeptCreate, DeptOut, DeptSortPayload, DeptUpdate
 from app.services.audit import write_oper_log
 
-
 OPER_MODULE = "基础资料"
 
 
@@ -133,9 +132,7 @@ class DeptService:
                 await self.db.rollback()
             raise
 
-    async def delete_dept(
-        self, dept_id: int, operator_id: int, *, commit: bool = True
-    ) -> None:
+    async def delete_dept(self, dept_id: int, operator_id: int, *, commit: bool = True) -> None:
         """软删除部门；存在子部门/员工/用户/角色数据范围引用时抛 409。"""
         try:
             await self.depts.lock_tree()
@@ -175,11 +172,7 @@ class DeptService:
             current_id = parent.parent_id
 
     async def _get_active(self, dept_id: int, *, for_update: bool = False) -> SysDept:
-        dept = await (
-            self.depts.get_for_update(dept_id)
-            if for_update
-            else self.depts.get(dept_id)
-        )
+        dept = await (self.depts.get_for_update(dept_id) if for_update else self.depts.get(dept_id))
         if dept is None or dept.is_deleted:
             raise AppException(ErrorCode.NOT_FOUND, "部门不存在")
         return dept

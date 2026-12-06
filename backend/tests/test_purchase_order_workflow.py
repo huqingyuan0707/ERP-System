@@ -101,9 +101,7 @@ async def _workflow_scenario() -> None:
         headers = _auth(await _login_token(client, *ADMIN))
         try:
             # --- 验收 1：金额与税额（含税口径，银行家舍入）---
-            order = await _create_order(
-                client, headers, supplier_id, goods_a, goods_b, unit_id
-            )
+            order = await _create_order(client, headers, supplier_id, goods_a, goods_b, unit_id)
             order_id = int(order["id"])
             order_ids.append(order_id)
             assert order["status"] == 0, "新建订单应为草稿"
@@ -141,9 +139,7 @@ async def _workflow_scenario() -> None:
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"]["status"] == 1
             version = int(resp.json()["data"]["version"])
-            resp = await client.post(
-                f"{API}/purchase/orders/{order_id}/submit", headers=headers
-            )
+            resp = await client.post(f"{API}/purchase/orders/{order_id}/submit", headers=headers)
             assert resp.status_code == 409, "重复提交应被拒绝"
 
             # 非草稿编辑 409
@@ -218,10 +214,7 @@ async def _workflow_scenario() -> None:
             # 关闭后详情：剩余可入库数量作废（展示 0），打印取单据快照
             resp = await client.get(f"{API}/purchase/orders/{order_id}", headers=headers)
             assert resp.status_code == 200, resp.text
-            assert all(
-                Decimal(str(i["remainingQty"])) == 0
-                for i in resp.json()["data"]["items"]
-            )
+            assert all(Decimal(str(i["remainingQty"])) == 0 for i in resp.json()["data"]["items"])
 
             # --- 验收 5：Excel 导出（report:export）、操作日志、不写库存财务 ---
             resp = await client.get(f"{API}/purchase/orders/export", headers=headers)
@@ -280,9 +273,7 @@ async def _version_conflict_scenario() -> None:
     async with _client() as client:
         headers = _auth(await _login_token(client, *ADMIN))
         try:
-            order = await _create_order(
-                client, headers, supplier_id, goods_a, goods_b, unit_id
-            )
+            order = await _create_order(client, headers, supplier_id, goods_a, goods_b, unit_id)
             order_id = int(order["id"])
             order_ids.append(order_id)
             version = int(order["version"])
@@ -371,9 +362,7 @@ async def _data_scope_scenario() -> None:
             headers = _auth(await _login_token(client, username, PASSWORD))
 
             # 受限用户自建一张单
-            own = await _create_order(
-                client, headers, supplier_id, goods_a, goods_b, unit_id
-            )
+            own = await _create_order(client, headers, supplier_id, goods_a, goods_b, unit_id)
             order_ids.append(int(own["id"]))
 
             resp = await client.get(f"{API}/purchase/orders", headers=headers)
@@ -383,9 +372,7 @@ async def _data_scope_scenario() -> None:
             assert admin_order["orderNo"] not in nos, "本人范围不应看到他人订单"
 
             # 直接改 URL 访问他人详情 / 提交他人订单：403
-            resp = await client.get(
-                f"{API}/purchase/orders/{admin_order['id']}", headers=headers
-            )
+            resp = await client.get(f"{API}/purchase/orders/{admin_order['id']}", headers=headers)
             assert resp.status_code == 403, resp.text
             resp = await client.post(
                 f"{API}/purchase/orders/{admin_order['id']}/submit", headers=headers

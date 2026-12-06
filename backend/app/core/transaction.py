@@ -40,6 +40,7 @@ def with_transaction(commit: bool = True):
 
     注意：被装饰的方法必须接收db作为第一个参数（或self._db）。
     """
+
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         async def wrapper(*args: Any, **kwargs: Any) -> Any:
@@ -67,6 +68,7 @@ def with_transaction(commit: bool = True):
                 raise
 
         return wrapper
+
     return decorator
 
 
@@ -78,7 +80,7 @@ class TransactionManager:
         self._committed = False
         self._rolled_back = False
 
-    async def __aenter__(self) -> "TransactionManager":
+    async def __aenter__(self) -> 'TransactionManager':
         """进入事务上下文。"""
         return self
 

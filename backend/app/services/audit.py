@@ -14,7 +14,6 @@ from starlette.requests import Request
 from app.models.sys import SysOperLog
 from app.repositories.oper_log import OperLogRepository
 
-
 logger = logging.getLogger(__name__)
 _SENSITIVE = {
     "password",

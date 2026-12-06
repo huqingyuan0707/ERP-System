@@ -1,13 +1,11 @@
 """库存盘点数据访问层。"""
 
-from datetime import date
-from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.base_data import BdGoods, BdWarehouse
+from app.models.base_data import BdWarehouse
 from app.models.inventory import InvCheck, InvCheckItem
 from app.repositories.base import BaseRepository
 from app.schemas.inventory_check import CheckQuery

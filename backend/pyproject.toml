@@ -9,7 +9,9 @@ ignore = ["B008"]
 
 [tool.ruff.lint.isort]
 known-first-party = ["app"]
-lines-after-imports = 2
+# 不设置 lines-after-imports：默认值 -1 为 black 兼容行为（顶层 def/class 前
+# 2 个空行、其他语句前 1 个），与 pyink（black 体系）天然一致。
+# 显式设 1 或 2 都会与 pyink 在顶层类定义前互相改写（原 D4「格式化打架」根因）。
 
 [tool.black]
 line-length = 100

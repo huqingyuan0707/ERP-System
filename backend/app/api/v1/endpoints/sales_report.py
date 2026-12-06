@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app.core.deps import DbDep, TenantDep, require_perm
 from app.models.sys import SysUser
 from app.schemas.common import ApiResponse, success_response
-from app.schemas.sales_report import SalesReportOut, SalesReportQuery
+from app.schemas.sales_report import SalesReportQuery
 from app.schemas.task import TaskOut
 from app.services.excel_export import ExcelExportService
 from app.services.sales_report import SalesReportService

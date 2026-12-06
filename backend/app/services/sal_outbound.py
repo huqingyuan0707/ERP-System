@@ -16,7 +16,6 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -283,7 +282,9 @@ class SalOutboundService:
                 if qty > remaining:
                     raise AppException(
                         ErrorCode.CONFLICT,
-                        f"出库数量 {qty} 超过剩余未出库数量 {remaining}（商品 ID {order_item.goods_id}）",
+                        # 拆成两个相邻字符串拼接：合并单行会超 100 字符行宽限制
+                        f"出库数量 {qty} 超过剩余未出库数量 {remaining}"
+                        f"（商品 ID {order_item.goods_id}）",
                     )
 
             # 1) 释放草稿锁定；2) 扣账面库存（sale_out，-1，检查 available_qty）
@@ -453,7 +454,9 @@ class SalOutboundService:
                 if row.qty > remaining:
                     raise AppException(
                         ErrorCode.CONFLICT,
-                        f"出库数量 {row.qty} 超过剩余未出库数量 {remaining}（商品 ID {item.goods_id}）",
+                        # 拆成两个相邻字符串拼接：合并单行会超 100 字符行宽限制
+                        f"出库数量 {row.qty} 超过剩余未出库数量 {remaining}"
+                        f"（商品 ID {item.goods_id}）",
                     )
             resolved.append((row, item))
         return resolved
@@ -608,7 +611,6 @@ class SalOutboundService:
         warehouse_ids = {int(row.warehouse_id) for row in rows}
         order_ids = {int(row.order_id) for row in rows}
         goods_ids: set[int] = set()
-        unit_ids: set[int] = set()
         for items in items_map.values():
             for item in items:
                 if item.is_deleted:

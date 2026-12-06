@@ -8,7 +8,7 @@ import asyncio
 import uuid
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -18,7 +18,7 @@ from sqlalchemy import delete, select
 from app.db.session import AsyncSessionLocal
 from app.main import app
 from app.models.base_data import BdCustomer, BdWarehouse
-from app.models.finance import FinReceivable, FinReceipt, FinReceiptItem, FinStatement
+from app.models.finance import FinReceipt, FinReceiptItem, FinReceivable, FinStatement
 from app.models.sal import SalOrder, SalOutbound, SalReturn
 
 API = "/api/v1"
@@ -155,7 +155,7 @@ async def _seed() -> dict[str, Any]:
                 receipt_id=receipt.id,
                 receivable_id=receivable.id,
                 writeoff_amount=Decimal("30"),
-                writeoff_at=datetime.now(timezone.utc) - timedelta(days=1),
+                writeoff_at=datetime.now(UTC) - timedelta(days=1),
                 created_by=1,
                 updated_by=1,
             )

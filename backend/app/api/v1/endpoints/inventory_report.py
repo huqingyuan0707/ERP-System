@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, Query
 from app.core.deps import DbDep, TenantDep, require_perm
 from app.models.sys import SysUser
 from app.schemas.common import ApiResponse, success_response
-from app.schemas.inventory_report import InventoryReportOut, InventoryReportQuery
+from app.schemas.inventory_report import InventoryReportQuery
 from app.schemas.task import TaskOut
 from app.services.excel_export import ExcelExportService
 from app.services.inventory_report import InventoryReportService

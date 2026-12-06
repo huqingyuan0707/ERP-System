@@ -4,7 +4,6 @@ from decimal import Decimal
 
 from app.core.exceptions import AppException, ErrorCode
 
-
 DEFAULT_QUANTITY_PRECISION = 4
 MAX_QUANTITY = Decimal("99999999999999.9999")
 

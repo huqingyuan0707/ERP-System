@@ -26,7 +26,6 @@ from app.schemas.payment import (
 from app.services.idempotency import IdempotencyService
 from app.services.payment import PaymentService
 
-
 router = APIRouter(prefix="/finance/payments", tags=["财务-付款管理"])
 
 # 查看权限复用菜单权限码：与 init_db.py 播种的菜单/按钮权限保持一致

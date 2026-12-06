@@ -10,9 +10,7 @@ from app.schemas.common import to_camel
 class DeptCreate(BaseModel):
     """新增部门；parent_id 为空表示顶级部门。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     name: str = Field(min_length=1, max_length=64)
     parent_id: int | None = None
@@ -25,9 +23,7 @@ class DeptCreate(BaseModel):
 class DeptUpdate(BaseModel):
     """部分更新部门；未传字段保持原值，parent_id 允许显式 null 移到顶层。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     name: str | None = Field(default=None, min_length=1, max_length=64)
     parent_id: int | None = None
@@ -48,9 +44,7 @@ class DeptUpdate(BaseModel):
 class DeptOut(BaseModel):
     """部门出参；附带引用计数，便于前端预先禁用删除按钮。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     name: str

@@ -40,7 +40,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 # 常量放这里：导入块后紧跟完整定义，isort（要求 2 空行）与 black（定义前 2 空行）一致
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
@@ -159,13 +158,9 @@ async def _cleanup(
     async with AsyncSessionLocal() as session:
         if quotation_ids:
             await session.execute(
-                delete(SalQuotationItem).where(
-                    SalQuotationItem.quotation_id.in_(quotation_ids)
-                )
+                delete(SalQuotationItem).where(SalQuotationItem.quotation_id.in_(quotation_ids))
             )
-            await session.execute(
-                delete(SalQuotation).where(SalQuotation.id.in_(quotation_ids))
-            )
+            await session.execute(delete(SalQuotation).where(SalQuotation.id.in_(quotation_ids)))
         if customer_ids:
             await session.execute(delete(BdCustomer).where(BdCustomer.id.in_(customer_ids)))
         if user_ids:
@@ -283,9 +278,7 @@ async def _scenario() -> None:
             resp = await client.post(
                 f"{API}/sales/quotations",
                 headers=headers,
-                json=_payload(
-                    customer_id, [{"goodsId": goods_a, "qty": "0", "price": "1"}]
-                ),
+                json=_payload(customer_id, [{"goodsId": goods_a, "qty": "0", "price": "1"}]),
             )
             assert resp.status_code == 422, "数量必须大于 0"
             resp = await client.post(
@@ -311,9 +304,7 @@ async def _scenario() -> None:
             assert resp.json()["data"]["remark"] == "SA01 修改后的备注"
 
             # 5. 发送：草稿 → 已发送
-            resp = await client.post(
-                f"{API}/sales/quotations/{quotation_id}/send", headers=headers
-            )
+            resp = await client.post(f"{API}/sales/quotations/{quotation_id}/send", headers=headers)
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"]["status"] == 1, "发送后应为已发送"
 
@@ -324,13 +315,9 @@ async def _scenario() -> None:
                 json={"remark": "已发送试图修改"},
             )
             assert resp.status_code == 409, "已发送不可编辑"
-            resp = await client.delete(
-                f"{API}/sales/quotations/{quotation_id}", headers=headers
-            )
+            resp = await client.delete(f"{API}/sales/quotations/{quotation_id}", headers=headers)
             assert resp.status_code == 409, "已发送不可删除"
-            resp = await client.post(
-                f"{API}/sales/quotations/{quotation_id}/send", headers=headers
-            )
+            resp = await client.post(f"{API}/sales/quotations/{quotation_id}/send", headers=headers)
             assert resp.status_code == 409, "已发送不可重复发送"
 
             # 7. 过期报价不能发送：quote_date=3 天前、valid_until=昨天（合法保存），今天发送被拒
@@ -349,21 +336,15 @@ async def _scenario() -> None:
             expired_id = int(expired_created["id"])
             expired_quote_no = str(expired_created["quoteNo"])
             quotation_ids.append(expired_id)
-            resp = await client.post(
-                f"{API}/sales/quotations/{expired_id}/send", headers=headers
-            )
+            resp = await client.post(f"{API}/sales/quotations/{expired_id}/send", headers=headers)
             assert resp.status_code == 409, "过期报价发送应被拒绝"
             assert "有效期" in resp.json()["message"], "应提示有效期原因"
 
             # 8. 作废：已发送 → 已失效；重复作废 409；草稿也可直接作废
-            resp = await client.post(
-                f"{API}/sales/quotations/{quotation_id}/void", headers=headers
-            )
+            resp = await client.post(f"{API}/sales/quotations/{quotation_id}/void", headers=headers)
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"]["status"] == 2, "作废后应为已失效"
-            resp = await client.post(
-                f"{API}/sales/quotations/{quotation_id}/void", headers=headers
-            )
+            resp = await client.post(f"{API}/sales/quotations/{quotation_id}/void", headers=headers)
             assert resp.status_code == 409, "已失效不可重复作废"
             resp = await client.put(
                 f"{API}/sales/quotations/{quotation_id}",
@@ -382,9 +363,7 @@ async def _scenario() -> None:
             assert resp.json()["data"]["total"] == 1, "按状态+单号应能筛出过期草稿"
 
             # 10. 详情：明细完整（打印/复制预填所需字段）
-            resp = await client.get(
-                f"{API}/sales/quotations/{quotation_id}", headers=headers
-            )
+            resp = await client.get(f"{API}/sales/quotations/{quotation_id}", headers=headers)
             assert resp.status_code == 200, resp.text
             detail = resp.json()["data"]
             assert len(detail["items"]) == 3
@@ -486,9 +465,7 @@ async def _scope_scenario() -> None:
             resp = await client.post(
                 f"{API}/sales/quotations",
                 headers=headers_a,
-                json=_payload(
-                    customer_id, [{"goodsId": goods_a, "qty": "1", "price": "10"}]
-                ),
+                json=_payload(customer_id, [{"goodsId": goods_a, "qty": "1", "price": "10"}]),
             )
             assert resp.status_code == 200, resp.text
             created = resp.json()["data"]
@@ -501,9 +478,7 @@ async def _scope_scenario() -> None:
             )
             assert resp.status_code == 200, resp.text
             assert resp.json()["data"]["total"] == 0, "本人范围不应看到他人报价"
-            resp = await client.get(
-                f"{API}/sales/quotations/{quotation_id}", headers=headers_b
-            )
+            resp = await client.get(f"{API}/sales/quotations/{quotation_id}", headers=headers_b)
             assert resp.status_code == 403, "越权详情应 403"
 
             # 关键字按客户名称可命中（创建人本人查询）

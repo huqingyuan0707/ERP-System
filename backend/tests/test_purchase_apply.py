@@ -39,7 +39,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 # 常量放这里：导入块后紧跟完整定义，isort（要求 2 空行）与 black（定义前 2 空行）一致
 API = "/api/v1"
 ADMIN = ("admin", "admin123")

@@ -48,7 +48,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"
@@ -215,16 +214,12 @@ async def _snapshot() -> dict[str, Any]:
     async with AsyncSessionLocal() as session:
         stocks = (await session.execute(select(InvStock).order_by(InvStock.id))).scalars().all()
         flows = (
-            (await session.execute(select(InvStockFlow).order_by(InvStockFlow.id)))
-            .scalars()
-            .all()
+            (await session.execute(select(InvStockFlow).order_by(InvStockFlow.id))).scalars().all()
         )
         payables = (
             (await session.execute(select(FinPayable).order_by(FinPayable.id))).scalars().all()
         )
-        returns = (
-            (await session.execute(select(PurReturn).order_by(PurReturn.id))).scalars().all()
-        )
+        returns = (await session.execute(select(PurReturn).order_by(PurReturn.id))).scalars().all()
         return {
             "stocks": [
                 (
@@ -269,9 +264,7 @@ async def _cleanup(
             )
             await session.execute(delete(PurInbound).where(PurInbound.id.in_(inbound_ids)))
         if order_ids:
-            await session.execute(
-                delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids))
-            )
+            await session.execute(delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids)))
             await session.execute(delete(PurOrder).where(PurOrder.id.in_(order_ids)))
         if user_ids:
             await session.execute(delete(SysUserRole).where(SysUserRole.user_id.in_(user_ids)))
@@ -596,9 +589,7 @@ async def _crud_source_permission_scenario(goods_id: int) -> None:
             assert resp.status_code == 422, resp.text
 
             # 删除草稿（软删）
-            resp = await client.delete(
-                f"{API}/purchase/returns/{ret['id']}", headers=admin_headers
-            )
+            resp = await client.delete(f"{API}/purchase/returns/{ret['id']}", headers=admin_headers)
             assert resp.status_code == 200, resp.text
             async with AsyncSessionLocal() as session:
                 deleted = await session.scalar(

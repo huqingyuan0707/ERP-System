@@ -14,7 +14,6 @@ from app.main import app
 from app.models.sys import SysBillNoSeq, SysConfig, SysDictItem, SysDictType
 from app.utils.bill_no import generate_bill_no
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 
@@ -249,9 +248,7 @@ def test_billno_rule_validation() -> None:
 
     async def _cleanup() -> None:
         async with AsyncSessionLocal() as session:
-            await session.execute(
-                delete(SysBillNoSeq).where(SysBillNoSeq.biz_key == "t_bad")
-            )
+            await session.execute(delete(SysBillNoSeq).where(SysBillNoSeq.biz_key == "t_bad"))
             await session.commit()
 
     _run(_cleanup())

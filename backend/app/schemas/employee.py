@@ -10,9 +10,7 @@ from app.schemas.common import PageQuery, to_camel
 class EmployeeCreate(BaseModel):
     """新增员工；编码留空由后端自动生成，userId 为关联的系统账号。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     code: str | None = Field(default=None, max_length=32)
     name: str = Field(min_length=1, max_length=64)
@@ -28,9 +26,7 @@ class EmployeeCreate(BaseModel):
 class EmployeeUpdate(BaseModel):
     """部分更新员工；显式 null 可清空可空列，非空列不允许传 null。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     code: str | None = Field(default=None, max_length=32)
     name: str | None = Field(default=None, min_length=1, max_length=64)
@@ -53,9 +49,7 @@ class EmployeeUpdate(BaseModel):
 class EmployeeOut(BaseModel):
     """员工出参；部门名称与登录账号由业务层补齐。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     code: str
@@ -83,9 +77,7 @@ class EmployeeQuery(PageQuery):
 class UserOptionOut(BaseModel):
     """可关联的系统用户；linkedEmployeeId 非空表示已被其他员工占用。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     username: str

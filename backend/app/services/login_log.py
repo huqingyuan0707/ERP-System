@@ -19,12 +19,8 @@ class LoginLogService:
 
     async def list_login_logs(self, query: LoginLogQuery) -> PageResult[LoginLogOut]:
         """按条件分页查询登录日志。"""
-        start_date = (
-            datetime.strptime(query.start_date, "%Y-%m-%d") if query.start_date else None
-        )
-        end_date = (
-            datetime.strptime(query.end_date, "%Y-%m-%d") if query.end_date else None
-        )
+        start_date = datetime.strptime(query.start_date, "%Y-%m-%d") if query.start_date else None
+        end_date = datetime.strptime(query.end_date, "%Y-%m-%d") if query.end_date else None
         rows, total = await self.login_logs.list_with_filter(
             username=query.username,
             status=query.status,

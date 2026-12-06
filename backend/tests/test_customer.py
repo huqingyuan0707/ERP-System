@@ -26,7 +26,6 @@ from app.models.finance import FinReceivable
 from app.models.sys import SysOperLog, SysUser
 from app.services.customer import CustomerService
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 

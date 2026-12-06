@@ -42,7 +42,6 @@ from app.services.audit import write_oper_log
 from app.utils.bill_no import generate_bill_no
 from app.utils.pagination import paginate_result
 
-
 # 金额统一精度：ROUND_HALF_EVEN（银行家舍入），禁止改为 ROUND_HALF_UP
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -350,9 +349,7 @@ class PaymentService:
             raise AppException(ErrorCode.FORBIDDEN, "无权访问该付款单")
         return payment
 
-    async def _bump_version(
-        self, payment: FinPayment, expected: int | None, user_id: int
-    ) -> None:
+    async def _bump_version(self, payment: FinPayment, expected: int | None, user_id: int) -> None:
         """乐观锁：以条件 UPDATE 原子抢占版本号，未命中即 409「数据已被他人修改」。
 
         SQLite 无 SELECT ... FOR UPDATE，只比较内存 version 拦不住并发；
@@ -374,9 +371,7 @@ class PaymentService:
         if int(result.rowcount or 0) != 1:
             raise AppException(ErrorCode.CONFLICT, "数据已被他人修改，请刷新后重试")
 
-    async def _to_out_list(
-        self, rows: list[FinPayment], *, with_items: bool
-    ) -> list[PaymentOut]:
+    async def _to_out_list(self, rows: list[FinPayment], *, with_items: bool) -> list[PaymentOut]:
         """批量转换出参：供应商名称、核销明细与被核销应付单号一次查完，避免 N+1。"""
         if not rows:
             return []
@@ -385,11 +380,7 @@ class PaymentService:
 
         names = await self._repo.supplier_names(list({int(row.supplier_id) for row in rows}))
         payable_source_nos = await self._repo.map_payable_source_nos(
-            {
-                int(item.payable_id)
-                for items in items_map.values()
-                for item in items
-            }
+            {int(item.payable_id) for items in items_map.values() for item in items}
         )
 
         result: list[PaymentOut] = []

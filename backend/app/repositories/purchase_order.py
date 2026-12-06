@@ -29,9 +29,7 @@ class PurOrderRepository(BaseRepository[PurOrder]):
         由 uq_pur_order_no 唯一索引兜底。
         """
         if self.db.get_bind().dialect.name == "postgresql":
-            await self.db.execute(
-                select(func.pg_advisory_xact_lock(func.hashtext("pur_order")))
-            )
+            await self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext("pur_order"))))
 
     async def get_with_lock(self, order_id: int, *, for_update: bool = False) -> PurOrder | None:
         """按主键取订单；for_update=True 时加行锁，用于草稿修改/删除的状态判断。

@@ -16,7 +16,6 @@ from app.schemas.supplier import (
 from app.services.idempotency import IdempotencyService
 from app.services.supplier import SupplierService
 
-
 router = APIRouter(prefix="/base", tags=["基础资料-供应商"])
 
 

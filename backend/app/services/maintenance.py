@@ -151,7 +151,7 @@ class MaintenanceService:
     async def get_system_health(self) -> dict[str, dict]:
         """获取系统健康状态，包括数据库连接池状态。"""
         from app.db.session import get_pool_status
-        
+
         return {
             "database_pool": get_pool_status(),
             "data_stats": await self.get_all_stats(),

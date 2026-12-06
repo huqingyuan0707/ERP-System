@@ -10,7 +10,6 @@ from openpyxl import load_workbook
 from app.core.exceptions import AppException, ErrorCode
 from app.utils.excel import ExcelWriter
 
-
 LEGACY_IMPORT_HEADERS = [
     "商品编码",
     "商品名称",

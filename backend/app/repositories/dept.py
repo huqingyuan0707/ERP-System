@@ -19,9 +19,7 @@ class DeptRepository(BaseRepository[SysDept]):
     async def lock_tree(self) -> None:
         """PostgreSQL 下用事务 advisory 锁串行化树写操作；SQLite 测试库跳过。"""
         if self.db.get_bind().dialect.name == "postgresql":
-            await self.db.execute(
-                select(func.pg_advisory_xact_lock(func.hashtext("sys_dept")))
-            )
+            await self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext("sys_dept"))))
 
     async def get_for_update(self, dept_id: int) -> SysDept | None:
         stmt = (
@@ -77,9 +75,7 @@ class DeptRepository(BaseRepository[SysDept]):
         }
 
     async def _group_count(self, column, model) -> dict[int | None, int]:
-        stmt = select(column, func.count()).where(
-            column.is_not(None), model.is_deleted.is_(False)
-        )
+        stmt = select(column, func.count()).where(column.is_not(None), model.is_deleted.is_(False))
         stmt = stmt.where(model.tenant_id == self.tenant_id).group_by(column)
         rows = (await self.db.execute(stmt)).all()
         return {int(row[0]): int(row[1]) for row in rows}
@@ -114,9 +110,7 @@ class DeptRepository(BaseRepository[SysDept]):
             )
         )
         role_dept = await self.db.scalar(
-            select(func.count())
-            .select_from(SysRoleDept)
-            .where(SysRoleDept.dept_id == dept_id)
+            select(func.count()).select_from(SysRoleDept).where(SysRoleDept.dept_id == dept_id)
         )
         return {
             "children": int(children or 0),

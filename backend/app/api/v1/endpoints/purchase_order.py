@@ -30,7 +30,6 @@ from app.schemas.purchase_order import (
 from app.services.idempotency import IdempotencyService
 from app.services.purchase_order import PurchaseOrderService
 
-
 router = APIRouter(prefix="/purchase", tags=["采购管理-采购订单"])
 
 # 查看权限复用菜单权限码：与 init_db.py 播种的菜单/按钮权限保持一致
@@ -172,9 +171,7 @@ async def submit_order(
     service = PurchaseOrderService(db, tenant_id)
 
     async def operation() -> PurOrderOut:
-        return await service.submit_order(
-            order_id, current_user, version=version, commit=False
-        )
+        return await service.submit_order(order_id, current_user, version=version, commit=False)
 
     result = await IdempotencyService(db).execute(
         tenant_id=tenant_id,

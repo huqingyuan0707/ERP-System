@@ -8,7 +8,6 @@ import sqlalchemy as sa
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
-
 MIGRATION_PATH = (
     Path(__file__).resolve().parents[1]
     / "alembic"
@@ -52,12 +51,16 @@ def _run(conn, direction="upgrade"):
 
 
 def _permission_rows(conn):
-    return conn.execute(
-        sa.text(
-            "SELECT id, name, type, perm_code, parent_id, sort, is_deleted "
-            "FROM sys_permission ORDER BY id"
+    return (
+        conn.execute(
+            sa.text(
+                "SELECT id, name, type, perm_code, parent_id, sort, is_deleted "
+                "FROM sys_permission ORDER BY id"
+            )
         )
-    ).mappings().all()
+        .mappings()
+        .all()
+    )
 
 
 def _grant_rows(conn):
@@ -175,9 +178,7 @@ def test_upgrade_partial_data_uses_available_parents_and_keeps_existing_rows(con
     _run(conn)
 
     by_code = {
-        row["perm_code"]: row
-        for row in _permission_rows(conn)
-        if row["perm_code"] in EXPORT_CODES
+        row["perm_code"]: row for row in _permission_rows(conn) if row["perm_code"] in EXPORT_CODES
     }
     assert by_code["inv:stock:export"]["parent_id"] == 10
     assert by_code["report:export"]["parent_id"] == 20
@@ -236,9 +237,7 @@ def test_duplicate_codes_grant_only_lowest_id_without_deleting_history(connectio
         (7, "fin:statement:export"),
     ):
         _insert_permission(conn, permission_id, code, name=f"historical-{permission_id}")
-    conn.exec_driver_sql(
-        "INSERT INTO sys_role_permission VALUES (1, 30), (1, 5), (2, 31)"
-    )
+    conn.exec_driver_sql("INSERT INTO sys_role_permission VALUES (1, 30), (1, 5), (2, 31)")
     before_permissions = _permission_rows(conn)
 
     assert migration._canonical_permission_id(conn, "inv:stock:export") == 5

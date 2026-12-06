@@ -24,7 +24,6 @@ from app.schemas.purchase_apply import (
 from app.services.idempotency import IdempotencyService
 from app.services.purchase_apply import PurchaseApplyService
 
-
 # 采购申请路由：先声明 Router，后续接口装饰器全部挂在它上面。
 # 这里保留两个空行：与仓库 isort(lines-after-imports=2) 和 black 的「导入块后接定义」规则一致。
 router = APIRouter(prefix="/purchase", tags=["采购管理-采购申请"])

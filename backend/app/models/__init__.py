@@ -8,5 +8,4 @@ alembic autogenerate 依赖 db.base 被 import 后的完整 metadata。
 
 from app.models import base_data, finance, idempotency, inventory, pur, sal, sys  # noqa: F401
 
-
 __all__ = ["base_data", "finance", "idempotency", "inventory", "pur", "sal", "sys"]

@@ -4,7 +4,6 @@ from typing import Any, Generic, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
 T = TypeVar("T")
 
 # 分页上限：需求约定 1<=pageSize<=100，超出直接拒绝（422）。
@@ -49,8 +48,6 @@ class PageQuery(BaseModel):
     keyword: str | None = None
 
 
-def success_response(
-    data: Any | None = None, message: str = "success"
-) -> ApiResponse[Any]:
+def success_response(data: Any | None = None, message: str = "success") -> ApiResponse[Any]:
     """构造成功响应。"""
     return ApiResponse(code=0, message=message, data=data)

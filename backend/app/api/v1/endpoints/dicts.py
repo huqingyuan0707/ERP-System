@@ -22,7 +22,6 @@ from app.schemas.dict import (
 from app.services.dict import DictService
 from app.services.idempotency import IdempotencyService
 
-
 router = APIRouter(prefix="/sys/dicts", tags=["数据字典"])
 
 IdempotencyKeyHeader = Annotated[

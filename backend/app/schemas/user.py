@@ -34,19 +34,19 @@ class UserCreate(BaseModel):
     """
 
     model_config = ConfigDict(
-        alias_generator=to_camel,   # 把 Python 的 snake_case 自动映射为 API 的 camelCase
-        populate_by_name=True,      # 允许前端直接用 snake_case 字段名发送数据
+        alias_generator=to_camel,  # 把 Python 的 snake_case 自动映射为 API 的 camelCase
+        populate_by_name=True,  # 允许前端直接用 snake_case 字段名发送数据
     )
 
-    username: str = Field(min_length=1, max_length=64)     # 登录账号，1~64 字符，不能为空
-    password: str = Field(min_length=6, max_length=128)    # 登录密码，至少 6 位，最多 128 位
+    username: str = Field(min_length=1, max_length=64)  # 登录账号，1~64 字符，不能为空
+    password: str = Field(min_length=6, max_length=128)  # 登录密码，至少 6 位，最多 128 位
     real_name: str | None = Field(default=None, max_length=64)  # 真实姓名，可选
-    mobile: str | None = Field(default=None, max_length=32)   # 手机号，可选
-    email: str | None = Field(default=None, max_length=128)   # 邮箱，可选
-    dept_id: int | None = None                             # 所属部门 ID，可选
-    position: str | None = Field(default=None, max_length=64) # 岗位/职位，可选
-    status: int = 1                                        # 账号状态：1=启用，0=禁用，默认启用
-    role_ids: list[int] = Field(default_factory=list)       # 角色 ID 列表，一个用户可有多个角色
+    mobile: str | None = Field(default=None, max_length=32)  # 手机号，可选
+    email: str | None = Field(default=None, max_length=128)  # 邮箱，可选
+    dept_id: int | None = None  # 所属部门 ID，可选
+    position: str | None = Field(default=None, max_length=64)  # 岗位/职位，可选
+    status: int = 1  # 账号状态：1=启用，0=禁用，默认启用
+    role_ids: list[int] = Field(default_factory=list)  # 角色 ID 列表，一个用户可有多个角色
 
 
 class UserUpdate(BaseModel):
@@ -68,8 +68,8 @@ class UserUpdate(BaseModel):
     email: str | None = Field(default=None, max_length=128)
     dept_id: int | None = None
     position: str | None = Field(default=None, max_length=64)
-    status: int | None = None                                # 1=启用，0=禁用，不传则保持原样
-    role_ids: list[int] | None = None                        # 不传则保持原有角色不变
+    status: int | None = None  # 1=启用，0=禁用，不传则保持原样
+    role_ids: list[int] | None = None  # 不传则保持原有角色不变
 
 
 class UserOut(BaseModel):
@@ -81,7 +81,7 @@ class UserOut(BaseModel):
     """
 
     model_config = ConfigDict(
-        from_attributes=True,      # 允许从 ORM 模型直接生成 Pydantic 模型
+        from_attributes=True,  # 允许从 ORM 模型直接生成 Pydantic 模型
         alias_generator=to_camel,
         populate_by_name=True,
     )
@@ -94,10 +94,10 @@ class UserOut(BaseModel):
     dept_id: int | None = None
     position: str | None = None
     status: int = 1
-    role_ids: list[int] = Field(default_factory=list)        # 当前用户拥有的角色 ID 列表
-    last_login_at: datetime | None = None                    # 最后登录时间
-    created_at: datetime | None = None                       # 创建时间
-    updated_at: datetime | None = None                       # 最后修改时间
+    role_ids: list[int] = Field(default_factory=list)  # 当前用户拥有的角色 ID 列表
+    last_login_at: datetime | None = None  # 最后登录时间
+    created_at: datetime | None = None  # 创建时间
+    updated_at: datetime | None = None  # 最后修改时间
 
     @field_serializer("real_name")
     def _serialize_real_name(self, value: str | None) -> str | None:

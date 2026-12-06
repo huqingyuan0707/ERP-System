@@ -47,9 +47,7 @@ class IdempotencyRepository:
         await self._db.flush()
         return entity
 
-    async def mark_success(
-        self, entity: IdempotencyKey, response_body: str | None = None
-    ) -> None:
+    async def mark_success(self, entity: IdempotencyKey, response_body: str | None = None) -> None:
         """将幂等键标记为成功，并可选地写入响应体。"""
         entity.status = 1  # 成功
         if response_body is not None:

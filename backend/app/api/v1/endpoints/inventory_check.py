@@ -15,7 +15,6 @@ from app.core.deps import DbDep, TenantDep, require_perm
 from app.models.sys import SysUser
 from app.schemas.common import ApiResponse, PageResult, success_response
 from app.schemas.inventory_check import (
-    CheckConfirm,
     CheckCreate,
     CheckOut,
     CheckQuery,

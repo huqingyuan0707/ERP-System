@@ -16,7 +16,14 @@ from app.main import app
 from app.models.base_data import BdCustomer, BdGoods, BdUnit, BdWarehouse
 from app.models.finance import FinExpense, FinReceivable
 from app.models.inventory import InvStockFlow
-from app.models.sal import SalOrder, SalOrderItem, SalOutbound, SalOutboundItem, SalReturn, SalReturnItem
+from app.models.sal import (
+    SalOrder,
+    SalOrderItem,
+    SalOutbound,
+    SalOutboundItem,
+    SalReturn,
+    SalReturnItem,
+)
 from app.models.sys import SysDept, SysUser
 
 API = "/api/v1"

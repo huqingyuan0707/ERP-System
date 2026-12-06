@@ -23,7 +23,6 @@ from app.services.audit import write_oper_log
 from app.utils.code_gen import format_code, next_seq_from_code  # 使用统一编码工具。
 from app.utils.pagination import paginate_result  # 封装当前页数据及总条数。
 
-
 WAREHOUSE_CODE_PREFIX = "WH"  # 与已有 WH0001 仓库编码保持一致。
 OPER_MODULE = "基础资料"  # sys_oper_log 中记录本业务所属模块。
 
@@ -60,9 +59,11 @@ class WarehouseService:  # 汇集仓库业务规则，接口层只负责调用�
         items = [  # 将内部 ORM 对象转换为稳定的对外字段。
             WarehouseOut.model_validate(row).model_copy(  # 从仓库列读取基本资料。
                 update={  # manager_name 不是仓库列，需要额外补入。
-                    "manager_name": manager_names.get(row.manager_id)  # 已删除用户查不到姓名。
-                    if row.manager_id is not None  # 没有负责人的仓库不查映射。
-                    else None  # 姓名为空或负责人已删除时返回 null。
+                    "manager_name": (
+                        manager_names.get(row.manager_id)  # 已删除用户查不到姓名。
+                        if row.manager_id is not None  # 没有负责人的仓库不查映射。
+                        else None
+                    )  # 姓名为空或负责人已删除时返回 null。
                 }  # 不添加 Schema 之外的字段。
             )  # 每个仓库生成独立的出参模型。
             for row in rows  # 保持 Repository 给出的排序。

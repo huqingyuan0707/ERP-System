@@ -200,8 +200,11 @@ class PurReturnRepository(BaseRepository[PurReturn]):
         if query.keyword:
             like = f"%{query.keyword}%"
             stmt = stmt.where(
-                or_(PurReturn.return_no.ilike(like), PurReturn.source_no.ilike(like),
-                    PurReturn.remark.ilike(like))
+                or_(
+                    PurReturn.return_no.ilike(like),
+                    PurReturn.source_no.ilike(like),
+                    PurReturn.remark.ilike(like),
+                )
             )
         # 单号倒序：最新退货单排在最前
         return stmt.order_by(PurReturn.return_no.desc(), PurReturn.id.desc())

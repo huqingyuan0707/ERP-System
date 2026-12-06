@@ -8,25 +8,28 @@
   - 所有查询叠加数据范围；缓存 key 含数据范围维度，禁止跨范围复用。
 """
 
+import json
+from collections.abc import Callable, Coroutine
 from datetime import date, timedelta
 from decimal import Decimal
+from typing import Any
 
-import json
-from typing import Any, Callable, Coroutine
-
-from sqlalchemy import Select, func, select
+from sqlalchemy import func, select
 
 from app.core.cache import get_or_load
 from app.core.data_scope import ScopeContext, apply_scope, resolve_scope
 from app.models.base_data import BdCustomer, BdGoods, BdGoodsCategory, BdSupplier, BdWarehouse
 from app.models.finance import FinPayable, FinReceivable
 from app.models.inventory import InvAlert, InvStock
-from app.models.pur import PurInbound, PurReturn as PurReturnDoc
+from app.models.pur import PurInbound
+from app.models.pur import PurReturn as PurReturnDoc
 from app.models.sal import (
     SalOutbound,
     SalOutboundItem,
-    SalReturn as SalReturnDoc,
     SalReturnItem,
+)
+from app.models.sal import (
+    SalReturn as SalReturnDoc,
 )
 from app.models.sys import SysUser
 from app.schemas.dashboard import (

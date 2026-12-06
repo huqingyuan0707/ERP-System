@@ -25,7 +25,6 @@ from app.models.base_data import BdGoods, BdWarehouse
 from app.models.inventory import InvStock
 from app.models.sys import SysOperLog, SysUser
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"

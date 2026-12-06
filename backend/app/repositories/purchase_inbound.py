@@ -102,9 +102,7 @@ class PurInboundRepository(BaseRepository[PurInbound]):
             stmt = stmt.where(PurInbound.inbound_date <= query.inbound_date_end)
         if query.keyword:
             like = f"%{query.keyword}%"
-            stmt = stmt.where(
-                or_(PurInbound.inbound_no.ilike(like), PurInbound.remark.ilike(like))
-            )
+            stmt = stmt.where(or_(PurInbound.inbound_no.ilike(like), PurInbound.remark.ilike(like)))
         # 单号倒序：最新入库单排在最前
         return stmt.order_by(PurInbound.inbound_no.desc(), PurInbound.id.desc())
 

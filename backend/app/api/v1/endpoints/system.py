@@ -26,7 +26,6 @@ from app.services.permission import PermissionService
 from app.services.role import RoleService
 from app.services.user import UserService
 
-
 # 创建一个路由器对象。
 # prefix="/sys" 表示下面所有接口的 URL 都以 /sys 开头。
 # 完整的访问路径会是：/api/v1/sys/users 等（前缀 /api/v1 在 main.py 中统一加）。

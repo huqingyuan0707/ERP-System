@@ -28,7 +28,6 @@ from app.services.audit import write_oper_log
 from app.utils.code_gen import format_code, next_seq_from_code
 from app.utils.pagination import paginate_result
 
-
 EMPLOYEE_CODE_PREFIX = "EMP"
 OPER_MODULE = "基础资料"
 
@@ -175,9 +174,7 @@ class EmployeeService:
             for field, value in data.items():
                 setattr(employee, field, value)
             employee.updated_by = operator_id
-            needs_sync = any(
-                key in data for key in ("dept_id", "position", "user_id")
-            )
+            needs_sync = any(key in data for key in ("dept_id", "position", "user_id"))
             if employee.user_id is not None and needs_sync:
                 linked = await self._load_user(employee.user_id)
                 if linked is not None:
@@ -265,9 +262,7 @@ class EmployeeService:
 
     async def _next_code(self) -> str:
         max_code = await self.employees.max_code(EMPLOYEE_CODE_PREFIX)
-        return format_code(
-            EMPLOYEE_CODE_PREFIX, next_seq_from_code(max_code, EMPLOYEE_CODE_PREFIX)
-        )
+        return format_code(EMPLOYEE_CODE_PREFIX, next_seq_from_code(max_code, EMPLOYEE_CODE_PREFIX))
 
     async def _get_active(self, employee_id: int, *, for_update: bool = False) -> BdEmployee:
         employee = await (

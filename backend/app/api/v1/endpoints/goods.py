@@ -28,7 +28,6 @@ from app.schemas.goods import (
 from app.services.goods import GoodsCategoryService, GoodsService, UnitService
 from app.services.idempotency import IdempotencyService
 
-
 router = APIRouter(prefix="/base", tags=["基础资料-商品"])
 
 

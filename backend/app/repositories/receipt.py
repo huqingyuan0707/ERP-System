@@ -4,7 +4,7 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.base_data import BdCustomer
-from app.models.finance import FinReceivable, FinReceipt, FinReceiptItem
+from app.models.finance import FinReceipt, FinReceiptItem, FinReceivable
 from app.repositories.base import BaseRepository
 from app.schemas.receipt import ReceiptQuery, ReceiptStatus
 

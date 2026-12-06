@@ -20,7 +20,6 @@ from sqlalchemy.schema import CreateIndex
 from app.db import init_db as bootstrap
 from app.db.base import Base
 
-
 MIGRATION_PATH = (
     Path(__file__).resolve().parents[1]
     / "alembic"

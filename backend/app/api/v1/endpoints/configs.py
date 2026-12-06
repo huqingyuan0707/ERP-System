@@ -15,7 +15,6 @@ from app.schemas.config import ConfigBatchUpdate, ConfigOut
 from app.services.config import ConfigService
 from app.services.idempotency import IdempotencyService
 
-
 router = APIRouter(prefix="/sys/configs", tags=["系统参数"])
 
 
@@ -49,8 +48,7 @@ async def update_configs(
         )
         # 逐条转成出参并按 camelCase 别名输出，交给统一响应包装
         return [
-            ConfigOut.model_validate(c).model_dump(mode="json", by_alias=True)
-            for c in entities
+            ConfigOut.model_validate(c).model_dump(mode="json", by_alias=True) for c in entities
         ]
 
     result = await IdempotencyService(db).execute(

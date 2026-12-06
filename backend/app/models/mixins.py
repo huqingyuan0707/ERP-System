@@ -5,7 +5,6 @@ from datetime import datetime
 from sqlalchemy import BigInteger, Boolean, DateTime, Integer, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
-
 # PostgreSQL 使用 BIGSERIAL；SQLite 退化为 INTEGER 以保证主键自增
 BIGINT_PK = BigInteger().with_variant(Integer, "sqlite")
 

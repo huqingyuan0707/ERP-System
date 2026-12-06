@@ -24,7 +24,6 @@ from app.services.audit import write_oper_log
 from app.utils.code_gen import format_code, next_seq_from_code  # 使用统一编码工具。
 from app.utils.pagination import paginate_result  # 封装当前页数据及总条数。
 
-
 SUPPLIER_CODE_PREFIX = "SUP"  # 供应商编码统一使用 SUP 前缀，如 SUP0001。
 OPER_MODULE = "基础资料"  # sys_oper_log 中记录本业务所属模块。
 

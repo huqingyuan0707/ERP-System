@@ -29,9 +29,7 @@ class DictTypeUpdate(BaseModel):
 class DictTypeOut(BaseModel):
     """字典类型出参。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     code: str
@@ -67,9 +65,7 @@ class DictItemUpdate(BaseModel):
 class DictItemOut(BaseModel):
     """字典项出参。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     id: int
     type_code: str

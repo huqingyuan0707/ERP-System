@@ -17,7 +17,6 @@ from app.schemas.warehouse import (
 from app.services.idempotency import IdempotencyService
 from app.services.warehouse import WarehouseService
 
-
 router = APIRouter(prefix="/base", tags=["基础资料-仓库"])
 
 

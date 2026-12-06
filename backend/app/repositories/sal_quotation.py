@@ -55,9 +55,7 @@ class SalQuotationRepository(BaseRepository[SalQuotation]):
         stmt = self._apply_tenant_filter(stmt)
         return (await self.db.execute(stmt)).scalar_one_or_none()
 
-    async def list_items(
-        self, quotation_ids: list[int]
-    ) -> dict[int, list[SalQuotationItem]]:
+    async def list_items(self, quotation_ids: list[int]) -> dict[int, list[SalQuotationItem]]:
         """按单据 ID 批量查明细（含已软删行，供内部状态判断），一次 IN 查询避免 N+1。"""
         if not quotation_ids:
             return {}
@@ -106,9 +104,7 @@ class SalQuotationRepository(BaseRepository[SalQuotation]):
                 )
                 .exists()
             )
-            stmt = stmt.where(
-                or_(SalQuotation.quote_no.ilike(like), exists(customer_exists))
-            )
+            stmt = stmt.where(or_(SalQuotation.quote_no.ilike(like), exists(customer_exists)))
         # 单号倒序：最新报价排在最前，符合业务人员查看习惯
         return stmt.order_by(SalQuotation.quote_no.desc(), SalQuotation.id.desc())
 

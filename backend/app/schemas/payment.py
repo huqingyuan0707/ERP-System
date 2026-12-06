@@ -16,7 +16,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.schemas.common import PageQuery, to_camel
 
-
 ZERO = Decimal("0")
 
 

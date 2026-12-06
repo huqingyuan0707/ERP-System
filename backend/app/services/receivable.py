@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_scope import allows, apply_scope, resolve_scope
 from app.core.exceptions import AppException, ErrorCode
-from app.models.finance import FinReceivable, FinReceiptItem
+from app.models.finance import FinReceiptItem, FinReceivable
 from app.models.sal import SalReturn
 from app.models.sys import SysUser
 from app.repositories.receivable import ReceivableRepository

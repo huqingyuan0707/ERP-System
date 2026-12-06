@@ -29,11 +29,19 @@ from app.core.data_scope import ScopeContext, allows, apply_scope, resolve_scope
 from app.core.exceptions import AppException, ErrorCode
 from app.models.base_data import BdGoods, BdSupplier, BdUnit, BdWarehouse
 from app.models.finance import FinPayable
-from app.models.pur import PurInbound, PurInboundItem, PurOrder, PurOrderItem, PurReturn, PurReturnItem
+from app.models.pur import (
+    PurInbound,
+    PurInboundItem,
+    PurOrder,
+    PurOrderItem,
+    PurReturn,
+    PurReturnItem,
+)
 from app.models.sys import SysUser
 from app.repositories.inventory import InventoryRepository
 from app.repositories.purchase_return import PurReturnRepository
 from app.schemas.inventory import ChangeStockIn
+from app.schemas.purchase_order import PurOrderStatus
 from app.schemas.purchase_return import (
     PurReturnCreate,
     PurReturnItemIn,
@@ -48,7 +56,6 @@ from app.schemas.purchase_return import (
 )
 from app.services.audit import write_oper_log
 from app.services.inventory import InventoryService
-from app.schemas.purchase_order import PurOrderStatus
 from app.utils.bill_no import generate_bill_no
 from app.utils.pagination import paginate_result
 
@@ -525,8 +532,8 @@ class PurchaseReturnService:
             item.inbound_qty = new_inbound
             item.updated_by = ret.updated_by
 
-        # 重算订单状态
-        active_order_items = [item for item in order_item_map.values()]
+        # 重算订单状态：dict.values() 视图可直接重复迭代，无需再包一层列表推导
+        active_order_items = order_item_map.values()
         all_done = all(
             Decimal(str(i.inbound_qty)) >= Decimal(str(i.qty)) for i in active_order_items
         )

@@ -32,7 +32,6 @@ from app.services.permission import PermissionService
 from app.services.role import RoleService
 from app.services.user import UserService
 
-
 PASSWORD = "Passw0rd123"
 
 

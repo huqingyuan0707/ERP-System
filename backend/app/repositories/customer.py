@@ -9,7 +9,6 @@ from app.models.finance import FinReceivable
 from app.repositories.base import BaseRepository
 from app.schemas.customer import CustomerQuery
 
-
 CUSTOMER_CODE_PREFIX = "CUS"
 
 # 已结清的销售订单状态；其余状态都算未结，客户仍被业务单据引用
@@ -31,9 +30,7 @@ class CustomerRepository(BaseRepository[BdCustomer]):
     async def lock_for_write(self) -> None:
         """取得当前事务的客户写锁，提交或回滚时由数据库自动释放。"""
         if self.db.get_bind().dialect.name == "postgresql":  # 生产库使用事务级 advisory 锁
-            await self.db.execute(
-                select(func.pg_advisory_xact_lock(func.hashtext("bd_customer")))
-            )
+            await self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext("bd_customer"))))
 
     async def get_for_update(self, customer_id: int) -> BdCustomer | None:
         """按 customer_id 返回最新客户或 None，并持有行锁至事务结束；包含软删除记录。"""

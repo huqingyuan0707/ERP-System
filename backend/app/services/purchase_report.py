@@ -6,7 +6,6 @@
   - detail/summary/rank 三种视图共用同一批行，合计 = 入库 - 退货。
 """
 
-from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import select
@@ -33,11 +32,12 @@ class PurchaseReportService:
 
     @staticmethod
     def _match_date(query: PurchaseReportQuery, day: Any) -> bool:
-        if query.start_date is not None and day < query.start_date:
-            return False
-        if query.end_date is not None and day > query.end_date:
-            return False
-        return True
+        # 起始日期未设置视为通过，否则当天不得早于起始日
+        start_ok = query.start_date is None or day >= query.start_date
+        # 截止日期未设置视为通过，否则当天不得晚于截止日
+        end_ok = query.end_date is None or day <= query.end_date
+        # 两端校验同时通过才落在报表统计区间内
+        return start_ok and end_ok
 
     async def build_rows(self, user: SysUser, query: PurchaseReportQuery) -> list[dict[str, Any]]:
         """取两种单据的已确认明细，合并为统一行（退货数量/金额为负）。"""

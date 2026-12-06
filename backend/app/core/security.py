@@ -13,7 +13,6 @@ from jose import JWTError, jwt
 from app.core.config import settings
 from app.core.exceptions import AppException, ErrorCode
 
-
 # bcrypt 仅使用前 72 字节，超长部分按历史语义截断
 _BCRYPT_MAX_BYTES = 72
 

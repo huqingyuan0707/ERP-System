@@ -38,7 +38,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"
@@ -174,14 +173,10 @@ async def _cleanup(
     """物理清理本测试数据：按 明细→主表→用户/角色→部门/供应商 顺序删除。"""
     async with AsyncSessionLocal() as session:
         if order_ids:
-            await session.execute(
-                delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids))
-            )
+            await session.execute(delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids)))
             await session.execute(delete(PurOrder).where(PurOrder.id.in_(order_ids)))
         if apply_ids:
-            await session.execute(
-                delete(PurApplyItem).where(PurApplyItem.apply_id.in_(apply_ids))
-            )
+            await session.execute(delete(PurApplyItem).where(PurApplyItem.apply_id.in_(apply_ids)))
             await session.execute(delete(PurApply).where(PurApply.id.in_(apply_ids)))
         if user_ids:
             await session.execute(delete(SysUserRole).where(SysUserRole.user_id.in_(user_ids)))
@@ -206,7 +201,6 @@ async def _assert_no_stock_or_finance() -> None:
             assert int(count or 0) == 0, f"采购订单不应写入 {model.__tablename__}"
 
 
-
 async def _from_apply_scenario() -> None:
     """验收 1：转单预填正确，且不落库、不改申请单状态。"""
     suffix = uuid.uuid4().hex[:8]
@@ -226,9 +220,7 @@ async def _from_apply_scenario() -> None:
             )
             apply_ids.append(apply_id)
 
-            resp = await client.get(
-                f"{API}/purchase/orders/from-apply/{apply_id}", headers=headers
-            )
+            resp = await client.get(f"{API}/purchase/orders/from-apply/{apply_id}", headers=headers)
             assert resp.status_code == 200, resp.text
             data = resp.json()["data"]
             assert data["sourceApplyId"] == apply_id
@@ -264,9 +256,7 @@ async def _from_apply_scenario() -> None:
             assert resp.status_code == 200, resp.text
             draft_id = int(resp.json()["data"]["id"])
             apply_ids.append(draft_id)
-            resp = await client.get(
-                f"{API}/purchase/orders/from-apply/{draft_id}", headers=headers
-            )
+            resp = await client.get(f"{API}/purchase/orders/from-apply/{draft_id}", headers=headers)
             assert resp.status_code == 409, resp.text
         finally:
             await _cleanup(order_ids, apply_ids, dept_ids, supplier_ids, user_ids, role_ids)
@@ -275,7 +265,6 @@ async def _from_apply_scenario() -> None:
 def test_purchase_order_from_apply() -> None:
     """验收 1：转单预填校验与只读性。"""
     _run(_from_apply_scenario())
-
 
 
 async def _crud_scenario() -> None:
@@ -350,7 +339,6 @@ async def _crud_scenario() -> None:
             assert int(saved_apply) == apply_id
             assert int(saved_item) == item_ids[0]
 
-
             # 手工建单：两个溯源字段为空
             resp = await client.post(
                 f"{API}/purchase/orders",
@@ -358,9 +346,7 @@ async def _crud_scenario() -> None:
                 json={
                     "supplierId": supplier_id,
                     "orderDate": today,
-                    "items": [
-                        {"goodsId": goods_a, "unitId": unit_id, "qty": "1", "price": "10"}
-                    ],
+                    "items": [{"goodsId": goods_a, "unitId": unit_id, "qty": "1", "price": "10"}],
                 },
             )
             assert resp.status_code == 200, resp.text
@@ -383,7 +369,7 @@ async def _crud_scenario() -> None:
                             "price": "20",
                             "taxRate": "0",
                         }
-                    ]
+                    ],
                 },
             )
             assert resp.status_code == 200, resp.text
@@ -432,7 +418,6 @@ async def _crud_scenario() -> None:
                 )
             assert bool(deleted) is True
             assert int(active_items or 0) == 0
-
 
             # 不写库存与财务
             await _assert_no_stock_or_finance()
@@ -546,4 +531,3 @@ async def _permission_scenario() -> None:
 def test_purchase_order_permissions() -> None:
     """验收 6：pur:order:* 403；pur:apply:delete 与 pur:apply:edit 权限分离。"""
     _run(_permission_scenario())
-

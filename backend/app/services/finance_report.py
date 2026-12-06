@@ -60,11 +60,12 @@ class FinanceReportService:
     def _match_date(query: FinanceReportQuery, day: Any) -> bool:
         if day is None:
             return False
-        if query.start_date is not None and day < query.start_date:
-            return False
-        if query.end_date is not None and day > query.end_date:
-            return False
-        return True
+        # 起始日期未设置视为通过，否则当天不得早于起始日
+        start_ok = query.start_date is None or day >= query.start_date
+        # 截止日期未设置视为通过，否则当天不得晚于截止日
+        end_ok = query.end_date is None or day <= query.end_date
+        # 两端校验同时通过才落在报表统计区间内
+        return start_ok and end_ok
 
     def _match_keyword(self, query: FinanceReportQuery, *values: Any) -> bool:
         if not query.keyword:

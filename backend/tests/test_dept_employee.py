@@ -26,7 +26,6 @@ from app.main import app
 from app.models.base_data import BdEmployee
 from app.models.sys import SysDept, SysOperLog, SysRole, SysRolePermission, SysUser, SysUserRole
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"

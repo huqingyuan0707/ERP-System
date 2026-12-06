@@ -19,9 +19,7 @@ class EmployeeRepository(BaseRepository[BdEmployee]):
     async def lock_for_write(self) -> None:
         """取号与查重共用一把事务锁，避免并发生成重复编码。"""
         if self.db.get_bind().dialect.name == "postgresql":
-            await self.db.execute(
-                select(func.pg_advisory_xact_lock(func.hashtext("bd_employee")))
-            )
+            await self.db.execute(select(func.pg_advisory_xact_lock(func.hashtext("bd_employee"))))
 
     async def get_for_update(self, employee_id: int) -> BdEmployee | None:
         stmt = (
@@ -51,9 +49,7 @@ class EmployeeRepository(BaseRepository[BdEmployee]):
 
     async def linked_user_ids(self) -> dict[int, int]:
         """返回 user_id -> employee_id 映射，供关联用户下拉排除已占用账号。"""
-        stmt = select(BdEmployee.user_id, BdEmployee.id).where(
-            BdEmployee.user_id.is_not(None)
-        )
+        stmt = select(BdEmployee.user_id, BdEmployee.id).where(BdEmployee.user_id.is_not(None))
         stmt = self._apply_tenant_filter(stmt)
         rows = (await self.db.execute(stmt)).all()
         return {int(row[0]): int(row[1]) for row in rows}
@@ -96,8 +92,6 @@ class EmployeeRepository(BaseRepository[BdEmployee]):
 
     async def list_selectable(self) -> list[BdEmployee]:
         """仅启用员工；停用员工不出现在新单据的可选列表中，历史单据不受影响。"""
-        stmt = select(BdEmployee).where(
-            BdEmployee.is_deleted.is_(False), BdEmployee.status == 1
-        )
+        stmt = select(BdEmployee).where(BdEmployee.is_deleted.is_(False), BdEmployee.status == 1)
         stmt = self._apply_tenant_filter(stmt).order_by(BdEmployee.code.asc())
         return list((await self.db.execute(stmt)).scalars().all())

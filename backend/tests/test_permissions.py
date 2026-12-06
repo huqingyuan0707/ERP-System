@@ -20,7 +20,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 AUTH = f"{API}/auth"
 ADMIN = ("admin", "admin123")

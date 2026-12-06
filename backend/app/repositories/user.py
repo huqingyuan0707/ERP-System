@@ -88,9 +88,9 @@ class UserRepository(BaseRepository[SysUser]):
             like = f"%{query.keyword}%"
             stmt = stmt.where(
                 or_(
-                    SysUser.username.ilike(like),   # 用户名模糊匹配（不区分大小写）
+                    SysUser.username.ilike(like),  # 用户名模糊匹配（不区分大小写）
                     SysUser.real_name.ilike(like),  # 真实姓名模糊匹配
-                    SysUser.mobile.ilike(like),     # 手机号模糊匹配
+                    SysUser.mobile.ilike(like),  # 手机号模糊匹配
                 )
             )
 

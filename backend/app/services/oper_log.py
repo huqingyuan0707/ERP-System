@@ -19,12 +19,8 @@ class OperLogService:
 
     async def list_oper_logs(self, query: OperLogQuery) -> PageResult[OperLogOut]:
         """按条件分页查询操作日志。"""
-        start_date = (
-            datetime.strptime(query.start_date, "%Y-%m-%d") if query.start_date else None
-        )
-        end_date = (
-            datetime.strptime(query.end_date, "%Y-%m-%d") if query.end_date else None
-        )
+        start_date = datetime.strptime(query.start_date, "%Y-%m-%d") if query.start_date else None
+        end_date = datetime.strptime(query.end_date, "%Y-%m-%d") if query.end_date else None
         rows, total = await self.oper_logs.list_with_filter(
             module=query.module,
             action=query.action,

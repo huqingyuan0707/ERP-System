@@ -14,11 +14,11 @@ from app.schemas.common import PageResult
 from app.schemas.task import TaskCreate, TaskOut, TaskQuery
 from app.utils.pagination import paginate_result
 
-
 TASK_VIEW_PERM = "sys:task:view"
 
 
 class TaskService:
+
     def __init__(self, db: AsyncSession, tenant_id: int) -> None:
         self.db = db
         self.tenant_id = tenant_id

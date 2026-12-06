@@ -16,7 +16,6 @@ from app.schemas.dict import (
     DictTypeUpdate,
 )
 
-
 DICT_CACHE_ALL = "dicts:all"
 DICT_CACHE_PREFIX = "dict:"
 

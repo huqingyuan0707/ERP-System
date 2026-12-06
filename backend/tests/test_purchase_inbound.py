@@ -48,7 +48,6 @@ from app.models.sys import (
     SysUserRole,
 )
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 PASSWORD = "Passw0rd123"
@@ -167,32 +166,24 @@ async def _create_approved_order(
 async def _snapshot() -> dict[str, Any]:
     """读取库存/流水/应付/订单状态的当前快照，用于失败后「不变」断言。"""
     async with AsyncSessionLocal() as session:
-        stocks = (
-            (await session.execute(select(InvStock).order_by(InvStock.id))).scalars().all()
-        )
+        stocks = (await session.execute(select(InvStock).order_by(InvStock.id))).scalars().all()
         flows = (
-            (await session.execute(select(InvStockFlow).order_by(InvStockFlow.id)))
-            .scalars()
-            .all()
+            (await session.execute(select(InvStockFlow).order_by(InvStockFlow.id))).scalars().all()
         )
         payables = (
             (await session.execute(select(FinPayable).order_by(FinPayable.id))).scalars().all()
         )
         orders = (
-            (
-                await session.execute(
-                    select(PurOrder.id, PurOrder.status, PurOrderItem.inbound_qty)
-                    .select_from(PurOrder)
-                    .join(PurOrderItem, PurOrderItem.order_id == PurOrder.id)
-                    .order_by(PurOrder.id, PurOrderItem.id)
-                )
+            await session.execute(
+                select(PurOrder.id, PurOrder.status, PurOrderItem.inbound_qty)
+                .select_from(PurOrder)
+                .join(PurOrderItem, PurOrderItem.order_id == PurOrder.id)
+                .order_by(PurOrder.id, PurOrderItem.id)
             )
-            .all()
-        )
+        ).all()
         return {
             "stocks": [
-                (int(s.warehouse_id), int(s.goods_id), str(s.qty), str(s.avg_cost))
-                for s in stocks
+                (int(s.warehouse_id), int(s.goods_id), str(s.qty), str(s.avg_cost)) for s in stocks
             ],
             "flows": [(str(f.flow_type), int(f.direction), str(f.qty)) for f in flows],
             "payables": [(str(p.source_no), str(p.amount), str(p.unpaid_amount)) for p in payables],
@@ -222,14 +213,10 @@ async def _cleanup(
             )
             await session.execute(delete(PurInbound).where(PurInbound.id.in_(inbound_ids)))
         if order_ids:
-            await session.execute(
-                delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids))
-            )
+            await session.execute(delete(PurOrderItem).where(PurOrderItem.order_id.in_(order_ids)))
             await session.execute(delete(PurOrder).where(PurOrder.id.in_(order_ids)))
         if apply_ids:
-            await session.execute(
-                delete(PurApplyItem).where(PurApplyItem.apply_id.in_(apply_ids))
-            )
+            await session.execute(delete(PurApplyItem).where(PurApplyItem.apply_id.in_(apply_ids)))
             await session.execute(delete(PurApply).where(PurApply.id.in_(apply_ids)))
         if user_ids:
             await session.execute(delete(SysUserRole).where(SysUserRole.user_id.in_(user_ids)))
@@ -296,9 +283,9 @@ async def _partial_inbound_scenario(goods_id: int, unit_id: int) -> None:
             assert inbound["inboundNo"].startswith("PI")
             assert Decimal(str(inbound["totalAmount"])) == Decimal("400.00")
             assert Decimal(str(inbound["taxAmount"])) == Decimal("0.00")
-            assert Decimal(str(inbound["items"][0]["price"])) == Decimal("10"), (
-                "入库单价必须取订单明细单价"
-            )
+            assert Decimal(str(inbound["items"][0]["price"])) == Decimal(
+                "10"
+            ), "入库单价必须取订单明细单价"
 
             resp = await client.post(
                 f"{API}/purchase/inbounds/{inbound_id}/confirm", headers=headers
@@ -313,9 +300,7 @@ async def _partial_inbound_scenario(goods_id: int, unit_id: int) -> None:
                 assert Decimal(str(stock.qty)) == Decimal("40")
                 assert Decimal(str(stock.available_qty)) == Decimal("40")
                 assert Decimal(str(stock.avg_cost)) == Decimal("10")
-                flow_count = await session.scalar(
-                    select(func.count()).select_from(InvStockFlow)
-                )
+                flow_count = await session.scalar(select(func.count()).select_from(InvStockFlow))
                 flow = await session.scalar(select(InvStockFlow))
                 assert int(flow_count or 0) == 1
                 assert str(flow.flow_type) == "purchase_in"
@@ -360,9 +345,7 @@ async def _partial_inbound_scenario(goods_id: int, unit_id: int) -> None:
                 stock = await _stock_row(session, goods_id)
                 assert Decimal(str(stock.qty)) == Decimal("100")
                 assert Decimal(str(stock.avg_cost)) == Decimal("10")
-                flow_count = await session.scalar(
-                    select(func.count()).select_from(InvStockFlow)
-                )
+                flow_count = await session.scalar(select(func.count()).select_from(InvStockFlow))
                 assert int(flow_count or 0) == 2
                 order_status = await session.scalar(
                     select(PurOrder.status).where(PurOrder.id == order_id)
@@ -389,9 +372,7 @@ async def _partial_inbound_scenario(goods_id: int, unit_id: int) -> None:
             for expected in ("新增采购入库", "确认采购入库", "采购订单入库回写"):
                 assert expected in actions, f"缺少操作日志: {expected}"
         finally:
-            await _cleanup(
-                inbound_ids, order_ids, apply_ids, [supplier_id], [], [], []
-            )
+            await _cleanup(inbound_ids, order_ids, apply_ids, [supplier_id], [], [], [])
 
 
 def test_purchase_inbound_partial_and_complete() -> None:
@@ -584,9 +565,7 @@ async def _payable_rollback_scenario(goods_id: int, unit_id: int) -> None:
             async with AsyncSessionLocal() as session:
                 stock = await _stock_row(session, goods_id)
                 assert stock is None, "应付失败后库存行必须回滚"
-                flow_count = await session.scalar(
-                    select(func.count()).select_from(InvStockFlow)
-                )
+                flow_count = await session.scalar(select(func.count()).select_from(InvStockFlow))
                 assert int(flow_count or 0) == 0, "应付失败后流水必须回滚"
                 payable_count = await session.scalar(select(func.count()).select_from(FinPayable))
                 assert int(payable_count or 0) == 0, "应付失败后不得留下应付记录"
@@ -720,9 +699,7 @@ async def _crud_and_permission_scenario(goods_id: int, unit_id: int) -> None:
             )
             assert resp.status_code == 403, resp.text
         finally:
-            await _cleanup(
-                inbound_ids, order_ids, [], [supplier_id], user_ids, role_ids, []
-            )
+            await _cleanup(inbound_ids, order_ids, [], [supplier_id], user_ids, role_ids, [])
 
 
 def test_purchase_inbound_crud_and_permissions() -> None:

@@ -26,7 +26,6 @@ from app.schemas.purchase_inbound import (
 from app.services.idempotency import IdempotencyService
 from app.services.purchase_inbound import PurchaseInboundService
 
-
 router = APIRouter(prefix="/purchase", tags=["采购管理-采购入库"])
 
 # 查看权限复用菜单权限码：与 init_db.py 播种的菜单/按钮权限保持一致

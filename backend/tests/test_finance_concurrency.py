@@ -22,7 +22,6 @@ from sqlalchemy.ext.asyncio import (
     create_async_engine,
 )
 
-
 pytestmark = pytest.mark.postgres
 
 _TEST_DATABASE_RE = re.compile(
@@ -63,7 +62,6 @@ from app.models.finance import (  # noqa: E402
 )
 from app.models.sys import SysOperLog  # noqa: E402
 
-
 SessionFactory = async_sessionmaker[AsyncSession]
 Worker = Callable[[AsyncSession], Awaitable[Any]]
 
@@ -98,7 +96,7 @@ async def _create_finance_fixture(
         )
         db.add_all([customer, supplier])
         await db.flush()
-        
+
         # 创建应收记录
         receivable = FinReceivable(
             tenant_id=tenant_id,
@@ -163,6 +161,7 @@ async def _race(sessions: SessionFactory, *workers: Worker) -> list[Any]:
 
 def test_concurrent_receivable_payment_keeps_balance_consistent() -> None:
     """测试并发收款时应收余额一致性。"""
+
     async def scenario() -> None:
         engine, sessions = _factory()
         ids: dict[str, int] | None = None
@@ -182,7 +181,7 @@ def test_concurrent_receivable_payment_keeps_balance_consistent() -> None:
                     )
                     session.add(receipt)
                     await session.flush()
-                    
+
                     # 更新应收
                     receivable = await session.get(FinReceivable, ids["receivable_id"])
                     if receivable:
@@ -210,16 +209,14 @@ def test_concurrent_receivable_payment_keeps_balance_consistent() -> None:
                 assert receivable is not None
                 # 验证余额一致性：amount = received_amount + unreceived_amount
                 assert (
-                    receivable.amount
-                    == receivable.received_amount + receivable.unreceived_amount
+                    receivable.amount == receivable.received_amount + receivable.unreceived_amount
                 )
                 # 验证金额非负
                 assert receivable.amount >= 0
                 assert receivable.received_amount >= 0
                 # unreceived_amount可以为负（表示应退/预收）
-                assert (
-                    receivable.received_amount
-                    <= receivable.amount + Decimal("10000")
+                assert receivable.received_amount <= receivable.amount + Decimal(
+                    "10000"
                 )  # 允许一定误差
         finally:
             if ids is not None:
@@ -231,6 +228,7 @@ def test_concurrent_receivable_payment_keeps_balance_consistent() -> None:
 
 def test_concurrent_payable_payment_keeps_balance_consistent() -> None:
     """测试并发付款时应付余额一致性。"""
+
     async def scenario() -> None:
         engine, sessions = _factory()
         ids: dict[str, int] | None = None
@@ -250,7 +248,7 @@ def test_concurrent_payable_payment_keeps_balance_consistent() -> None:
                     )
                     session.add(payment)
                     await session.flush()
-                    
+
                     # 更新应付
                     payable = await session.get(FinPayable, ids["payable_id"])
                     if payable:
@@ -283,6 +281,7 @@ def test_concurrent_payable_payment_keeps_balance_consistent() -> None:
 
 def test_concurrent_receivable_read_write_with_row_lock() -> None:
     """测试应收的并发读写使用行锁避免脏读。"""
+
     async def scenario() -> None:
         engine, sessions = _factory()
         ids: dict[str, int] | None = None
@@ -292,10 +291,14 @@ def test_concurrent_receivable_read_write_with_row_lock() -> None:
             async def read_receivable(db: AsyncSession) -> Any:
                 """读取应收记录。"""
                 async with sessions() as session:
-                    stmt = select(FinReceivable).where(
-                        FinReceivable.id == ids["receivable_id"],
-                        FinReceivable.tenant_id == ids["tenant_id"],
-                    ).with_for_update()
+                    stmt = (
+                        select(FinReceivable)
+                        .where(
+                            FinReceivable.id == ids["receivable_id"],
+                            FinReceivable.tenant_id == ids["tenant_id"],
+                        )
+                        .with_for_update()
+                    )
                     result = await session.execute(stmt)
                     receivable = result.scalar_one_or_none()
                     if receivable:
@@ -309,10 +312,14 @@ def test_concurrent_receivable_read_write_with_row_lock() -> None:
             async def update_receivable(db: AsyncSession) -> Any:
                 """更新应收记录。"""
                 async with sessions() as session:
-                    stmt = select(FinReceivable).where(
-                        FinReceivable.id == ids["receivable_id"],
-                        FinReceivable.tenant_id == ids["tenant_id"],
-                    ).with_for_update()
+                    stmt = (
+                        select(FinReceivable)
+                        .where(
+                            FinReceivable.id == ids["receivable_id"],
+                            FinReceivable.tenant_id == ids["tenant_id"],
+                        )
+                        .with_for_update()
+                    )
                     result = await session.execute(stmt)
                     receivable = result.scalar_one_or_none()
                     if receivable:
@@ -324,11 +331,11 @@ def test_concurrent_receivable_read_write_with_row_lock() -> None:
 
             # 并发读写
             results = await _race(sessions, read_receivable, update_receivable, read_receivable)
-            
+
             # 验证至少有一个读取操作成功
             read_results = [r for r in results if isinstance(r, dict) and "amount" in r]
             assert len(read_results) >= 1
-            
+
             # 验证更新成功
             update_results = [r for r in results if isinstance(r, dict) and r.get("updated")]
             assert len(update_results) >= 1

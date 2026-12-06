@@ -320,9 +320,7 @@ def test_direction_zero_rejected_and_weighted_cost_uses_before_quantity():
         async with memory_db() as db:
             service = InventoryService(db, 1)
             await service.change_stock(payload("change", qty="10"))
-            request = payload("change", qty="10").model_copy(
-                update={"unit_cost": Decimal("4")}
-            )
+            request = payload("change", qty="10").model_copy(update={"unit_cost": Decimal("4")})
             result = await service.change_stock(request)
             assert result.qty == 20 and result.avg_cost == Decimal("3")
 
@@ -369,9 +367,7 @@ def test_inventory_http_requires_key_and_scopes_it_to_tenant_not_user():
                     headers={"Idempotency-Key": "tenant-command-1"},
                 )
                 assert first.status_code == 200, first.text
-                current["user"] = SysUser(
-                    id=12, tenant_id=1, username="two", password_hash="test"
-                )
+                current["user"] = SysUser(id=12, tenant_id=1, username="two", password_hash="test")
                 replay = await client.post(
                     "/inventory/stocks/change",
                     json=request,
@@ -390,7 +386,6 @@ def test_inventory_http_requires_key_and_scopes_it_to_tenant_not_user():
             # 双轨口径：幂等键作用域是租户级（重放返回首次结果），
             # 但记录里的 user_id 必须是真实发起人（首次提交的用户 11），不再是硬编码 0。
             assert key.user_id == 11
-
 
 
 def test_idempotency_record_stores_real_operator_not_zero():

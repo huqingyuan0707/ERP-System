@@ -8,9 +8,7 @@ from app.schemas.common import to_camel
 class ConfigOut(BaseModel):
     """参数出参。"""
 
-    model_config = ConfigDict(
-        from_attributes=True, alias_generator=to_camel, populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, alias_generator=to_camel, populate_by_name=True)
 
     key: str
     value: str | None = None

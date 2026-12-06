@@ -17,7 +17,6 @@ from app.schemas.employee import (
 from app.services.employee import EmployeeService
 from app.services.idempotency import IdempotencyService
 
-
 router = APIRouter(prefix="/base", tags=["基础资料-员工"])
 
 LIST_PERM = "base:employee:list"
@@ -102,9 +101,7 @@ async def update_employee(
     service = EmployeeService(db, tenant_id)
 
     async def operation():
-        return await service.update_employee(
-            employee_id, payload, current_user.id, commit=False
-        )
+        return await service.update_employee(employee_id, payload, current_user.id, commit=False)
 
     result = await IdempotencyService(db).execute(
         tenant_id=tenant_id,

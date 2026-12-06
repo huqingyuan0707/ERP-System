@@ -55,7 +55,6 @@ from app.services.purchase_order import PurchaseOrderService
 from app.utils.bill_no import generate_bill_no
 from app.utils.pagination import paginate_result
 
-
 # 金额与数量统一精度：ROUND_HALF_EVEN（银行家舍入），禁止改为 ROUND_HALF_UP
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -96,9 +95,7 @@ class PurchaseInboundService:
         items_map = await self._order_service._repo.list_items([int(order.id)])
         active_items = [item for item in items_map.get(int(order.id), []) if not item.is_deleted]
         goods_map = await self._load_goods({int(item.goods_id) for item in active_items})
-        unit_names = await self._load_unit_names(
-            {int(item.unit_id) for item in active_items}
-        )
+        unit_names = await self._load_unit_names({int(item.unit_id) for item in active_items})
 
         from_rows: list[PurInboundFromOrderItem] = []
         for item in active_items:
@@ -416,9 +413,7 @@ class PurchaseInboundService:
             raise AppException(ErrorCode.FORBIDDEN, "无权访问该采购入库单")
         return inbound
 
-    async def _bump_version(
-        self, inbound: PurInbound, expected: int | None, user_id: int
-    ) -> None:
+    async def _bump_version(self, inbound: PurInbound, expected: int | None, user_id: int) -> None:
         """乐观锁：以条件 UPDATE 原子抢占版本号，未命中即 409「数据已被他人修改」。
 
         SQLite 无 SELECT ... FOR UPDATE，只比较内存 version 拦不住并发；
@@ -452,9 +447,7 @@ class PurchaseInboundService:
         if order is None:
             raise AppException(ErrorCode.VALIDATION_ERROR, "来源采购订单不存在")
         if order.status not in INBOUNDABLE_STATUSES:
-            raise AppException(
-                ErrorCode.CONFLICT, "采购订单当前状态不允许入库（需已审或部分入库）"
-            )
+            raise AppException(ErrorCode.CONFLICT, "采购订单当前状态不允许入库（需已审或部分入库）")
         return order
 
     async def _assert_warehouse(self, warehouse_id: int) -> None:
@@ -700,8 +693,8 @@ class PurchaseInboundService:
         original_by_goods: dict[int, Decimal] = {}
         for item in items:
             goods_id = int(item.goods_id)
-            original_by_goods[goods_id] = (
-                original_by_goods.get(goods_id, ZERO) + Decimal(str(item.qty))
+            original_by_goods[goods_id] = original_by_goods.get(goods_id, ZERO) + Decimal(
+                str(item.qty)
             )
         result: list[PurInboundItemOut] = []
         for item in items:

@@ -8,7 +8,6 @@ import sqlalchemy as sa
 from alembic.operations import Operations
 from alembic.runtime.migration import MigrationContext
 
-
 MIGRATION_PATH = (
     Path(__file__).resolve().parents[1]
     / "alembic"
@@ -64,9 +63,7 @@ def test_inventory_constraint_preflight_blocks_all_rows_before_ddl(stock_connect
 
 def test_inventory_constraints_accept_boundaries_enforce_sql_and_downgrade(stock_connection):
     stock_connection.exec_driver_sql(
-        "INSERT INTO inv_stock VALUES "
-        "(1, 0, 0, 0, 0, 0), "
-        "(2, 10, 10, 0, 3.5, 1)"
+        "INSERT INTO inv_stock VALUES " "(1, 0, 0, 0, 0, 0), " "(2, 10, 10, 0, 3.5, 1)"
     )
     _run(stock_connection)
     assert _constraint_names(stock_connection) == {name for name, _ in migration._CONSTRAINTS}
@@ -81,9 +78,7 @@ def test_inventory_constraints_accept_boundaries_enforce_sql_and_downgrade(stock
     for row in invalid_rows:
         placeholders = ", ".join("?" for _ in row)
         with pytest.raises(sa.exc.IntegrityError):
-            stock_connection.exec_driver_sql(
-                f"INSERT INTO inv_stock VALUES ({placeholders})", row
-            )
+            stock_connection.exec_driver_sql(f"INSERT INTO inv_stock VALUES ({placeholders})", row)
 
     _run(stock_connection, "downgrade")
     assert _constraint_names(stock_connection) == set()

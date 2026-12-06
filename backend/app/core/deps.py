@@ -15,7 +15,6 @@ from app.db.session import get_db
 from app.models.sys import SysUser
 from app.services.auth import AuthService
 
-
 __all__ = [
     "AccessTokenPayloadDep",
     "CurrentUserDep",

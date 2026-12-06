@@ -58,7 +58,6 @@ from app.utils.bill_no import generate_bill_no
 from app.utils.excel import build_workbook
 from app.utils.pagination import paginate_result
 
-
 # 金额与数量统一精度：ROUND_HALF_EVEN（银行家舍入），禁止改为 ROUND_HALF_UP
 CENT = Decimal("0.01")
 ZERO = Decimal("0")
@@ -164,9 +163,7 @@ class PurchaseOrderService:
 
     # ---------- 查询与导出 ----------
 
-    async def list_orders(
-        self, query: PurOrderQuery, user: SysUser
-    ) -> PageResult[PurOrderOut]:
+    async def list_orders(self, query: PurOrderQuery, user: SysUser) -> PageResult[PurOrderOut]:
         """分页查询订单：先叠加数据范围，再按状态/供应商/日期/来源申请单筛选。"""
         ctx = await resolve_scope(self._db, user)
         stmt = self._repo.build_query(query)
@@ -445,9 +442,7 @@ class PurchaseOrderService:
             if order.status == PurOrderStatus.COMPLETED:
                 raise AppException(ErrorCode.CONFLICT, "已全部入库的订单不能关闭")
             if order.status not in CLOSABLE_STATUSES:
-                raise AppException(
-                    ErrorCode.CONFLICT, "只有待审、已审或部分入库的采购订单可以关闭"
-                )
+                raise AppException(ErrorCode.CONFLICT, "只有待审、已审或部分入库的采购订单可以关闭")
             reason = (payload.reason or "").strip() or None
             await self._bump_version(order, payload.version, user.id)
             order.status = PurOrderStatus.CLOSED
@@ -510,9 +505,7 @@ class PurchaseOrderService:
             for item_id, qty in merged.items():
                 item = item_map.get(item_id)
                 if item is None:
-                    raise AppException(
-                        ErrorCode.VALIDATION_ERROR, f"订单明细不存在: {item_id}"
-                    )
+                    raise AppException(ErrorCode.VALIDATION_ERROR, f"订单明细不存在: {item_id}")
                 remaining = Decimal(str(item.qty)) - Decimal(str(item.inbound_qty))
                 if qty > remaining:
                     raise AppException(
@@ -527,12 +520,9 @@ class PurchaseOrderService:
                 item.updated_by = user.id
             # 重算状态：所有明细行都入满 → 完成；否则部分入库
             all_done = all(
-                Decimal(str(item.inbound_qty)) >= Decimal(str(item.qty))
-                for item in active_items
+                Decimal(str(item.inbound_qty)) >= Decimal(str(item.qty)) for item in active_items
             )
-            order.status = (
-                PurOrderStatus.COMPLETED if all_done else PurOrderStatus.PARTIAL_INBOUND
-            )
+            order.status = PurOrderStatus.COMPLETED if all_done else PurOrderStatus.PARTIAL_INBOUND
             order.updated_by = user.id
             await self._write_log(
                 user.id,
@@ -556,9 +546,7 @@ class PurchaseOrderService:
 
     # ---------- 内部辅助 ----------
 
-    async def _get_visible(
-        self, order_id: int, ctx: ScopeContext, *, for_update: bool
-    ) -> PurOrder:
+    async def _get_visible(self, order_id: int, ctx: ScopeContext, *, for_update: bool) -> PurOrder:
         """按 ID 取单据并做数据范围校验；不存在 404，越权 403。
 
         用户触发的列表详情之外的所有写操作都走这里，防止改 URL 越权操作他人订单。
@@ -570,9 +558,7 @@ class PurchaseOrderService:
             raise AppException(ErrorCode.FORBIDDEN, "无权访问该采购订单")
         return order
 
-    async def _bump_version(
-        self, order: PurOrder, expected: int | None, user_id: int
-    ) -> None:
+    async def _bump_version(self, order: PurOrder, expected: int | None, user_id: int) -> None:
         """乐观锁：以条件 UPDATE 原子抢占版本号，未命中即 409「数据已被他人修改」。
 
         SQLite 无 SELECT ... FOR UPDATE，只比较内存 version 拦不住并发；
@@ -858,9 +844,7 @@ class PurchaseOrderService:
             total_qty = sum((Decimal(str(i.qty)) for i in active_items), ZERO)
             inbound_qty = sum((Decimal(str(i.inbound_qty)) for i in active_items), ZERO)
             inbound_progress = (
-                (inbound_qty / total_qty * Decimal("100")).quantize(CENT)
-                if total_qty > 0
-                else ZERO
+                (inbound_qty / total_qty * Decimal("100")).quantize(CENT) if total_qty > 0 else ZERO
             )
             result.append(
                 PurOrderOut.model_validate(row).model_copy(

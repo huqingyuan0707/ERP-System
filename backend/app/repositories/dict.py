@@ -15,18 +15,14 @@ class DictRepository:
     async def list_types(self) -> list[SysDictType]:
         """全部未删除的字典类型，按 code 排序。"""
         stmt = (
-            select(SysDictType)
-            .where(SysDictType.is_deleted.is_(False))
-            .order_by(SysDictType.code)
+            select(SysDictType).where(SysDictType.is_deleted.is_(False)).order_by(SysDictType.code)
         )
         return list((await self._db.execute(stmt)).scalars().all())
 
     async def get_type_by_id(self, type_id: int) -> SysDictType | None:
         """按 id 查询字典类型（未删除）。"""
         return await self._db.scalar(
-            select(SysDictType).where(
-                SysDictType.id == type_id, SysDictType.is_deleted.is_(False)
-            )
+            select(SysDictType).where(SysDictType.id == type_id, SysDictType.is_deleted.is_(False))
         )
 
     async def get_type_by_code(self, code: str) -> SysDictType | None:

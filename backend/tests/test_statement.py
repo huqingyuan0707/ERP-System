@@ -6,7 +6,7 @@
 import asyncio
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -158,7 +158,7 @@ async def _seed() -> int:
                 payable_id=int(payable_old_id),
                 writeoff_amount=Decimal("100"),
                 writeoff_at=datetime.combine(
-                    TODAY - timedelta(days=35), datetime.min.time(), tzinfo=timezone.utc
+                    TODAY - timedelta(days=35), datetime.min.time(), tzinfo=UTC
                 ),
             )
         )

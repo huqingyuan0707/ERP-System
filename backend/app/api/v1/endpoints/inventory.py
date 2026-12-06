@@ -27,7 +27,6 @@ from app.schemas.inventory import (
 from app.services.idempotency import IdempotencyService
 from app.services.inventory import InventoryService
 
-
 router = APIRouter(prefix="/inventory", tags=["库存管理"])
 INV_STOCK_LIST_PERM = "inv:stock:list"
 INV_FLOW_LIST_PERM = "inv:flow:list"

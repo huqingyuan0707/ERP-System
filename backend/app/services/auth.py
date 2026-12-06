@@ -24,7 +24,6 @@ from app.repositories.revoked_token import RevokedTokenRepository
 from app.repositories.user import UserRepository
 from app.schemas.auth import CurrentUserOut, MenuOut, TokenOut
 
-
 # 限流：同一 ip+username 最近 60 秒内失败 >= 5 次则拒绝
 RATE_LIMIT_WINDOW_SECONDS = 60
 RATE_LIMIT_MAX_FAILURES = 5
@@ -149,9 +148,7 @@ class AuthService:
         if access_jti:
             await self.revoked.create(
                 access_jti,
-                _exp_to_datetime(
-                    access_payload.get("exp"), settings.ACCESS_TOKEN_EXPIRE_MINUTES
-                ),
+                _exp_to_datetime(access_payload.get("exp"), settings.ACCESS_TOKEN_EXPIRE_MINUTES),
             )
         if refresh_token:
             try:
@@ -162,9 +159,7 @@ class AuthService:
             if payload.get("type") == TOKEN_TYPE_REFRESH and refresh_jti:
                 await self.revoked.create(
                     refresh_jti,
-                    _exp_to_datetime(
-                        payload.get("exp"), settings.REFRESH_TOKEN_EXPIRE_MINUTES
-                    ),
+                    _exp_to_datetime(payload.get("exp"), settings.REFRESH_TOKEN_EXPIRE_MINUTES),
                 )
         await self.db.commit()
 
@@ -190,18 +185,12 @@ class AuthService:
             raise AppException(ErrorCode.UNAUTHORIZED, "登录状态已失效，请重新登录")
         return user
 
-    async def get_permission_codes(
-        self, user_id: int, tenant_id: int | None = None
-    ) -> list[str]:
+    async def get_permission_codes(self, user_id: int, tenant_id: int | None = None) -> list[str]:
         """每次从数据库解析该用户当前租户的启用角色权限。"""
         user_tenant_id = await self.db.scalar(
-            select(SysUser.tenant_id).where(
-                SysUser.id == user_id, SysUser.is_deleted.is_(False)
-            )
+            select(SysUser.tenant_id).where(SysUser.id == user_id, SysUser.is_deleted.is_(False))
         )
-        if user_tenant_id is None or (
-            tenant_id is not None and tenant_id != user_tenant_id
-        ):
+        if user_tenant_id is None or (tenant_id is not None and tenant_id != user_tenant_id):
             return []
         return await self.users.list_permission_codes(user_id, user_tenant_id)
 
@@ -209,9 +198,7 @@ class AuthService:
         """当前用户信息：角色、权限码与可见菜单树。"""
         roles = await self.users.list_role_codes(user.id, user.tenant_id)
         permissions = await self.get_permission_codes(user.id, user.tenant_id)
-        menus = _build_menu_tree(
-            await self.users.list_visible_menus(user.id, user.tenant_id)
-        )
+        menus = _build_menu_tree(await self.users.list_visible_menus(user.id, user.tenant_id))
         return CurrentUserOut(
             id=user.id,
             username=user.username,

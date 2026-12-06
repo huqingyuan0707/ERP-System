@@ -7,7 +7,6 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.schemas.common import PageQuery, to_camel
 
-
 ZERO = Decimal("0")
 
 

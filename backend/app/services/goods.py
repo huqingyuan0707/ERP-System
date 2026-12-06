@@ -28,7 +28,6 @@ from app.utils.code_gen import format_code, next_seq_from_code
 from app.utils.numbers import DEFAULT_QUANTITY_PRECISION, validate_quantity
 from app.utils.pagination import paginate_result
 
-
 GOODS_CODE_PREFIX = "GD"
 
 
@@ -58,6 +57,7 @@ async def _finish(db, entity, *, tenant_id, operator_id, action, commit):
 
 
 class GoodsService:
+
     def __init__(self, db: AsyncSession, tenant_id: int) -> None:
         self.db = db
         self.tenant_id = tenant_id
@@ -231,6 +231,7 @@ class GoodsService:
 
 
 class GoodsCategoryService:
+
     def __init__(self, db: AsyncSession, tenant_id: int) -> None:
         self.db = db
         self.tenant_id = tenant_id
@@ -369,6 +370,7 @@ class GoodsCategoryService:
 
 
 class UnitService:
+
     def __init__(self, db: AsyncSession, tenant_id: int) -> None:
         self.db = db
         self.tenant_id = tenant_id

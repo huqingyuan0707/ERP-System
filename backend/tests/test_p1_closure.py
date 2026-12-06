@@ -22,7 +22,6 @@ from app.main import app
 from app.models.base_data import BdGoods
 from app.models.sys import SysOperLog
 
-
 API = "/api/v1"
 ADMIN = ("admin", "admin123")
 
@@ -107,12 +106,10 @@ def test_system_write_idempotency_and_audit() -> None:
                 f"{API}/sys/dicts/types", json=dict_body, headers=dict_headers
             )
             assert created_replay.status_code == 200, created_replay.text
-            assert created_replay.json()["data"]["id"] == created.json()["data"]["id"], (
-                "重放不应重复创建字典类型"
-            )
-            duplicate = await client.post(
-                f"{API}/sys/dicts/types", json=dict_body, headers=headers
-            )
+            assert (
+                created_replay.json()["data"]["id"] == created.json()["data"]["id"]
+            ), "重放不应重复创建字典类型"
+            duplicate = await client.post(f"{API}/sys/dicts/types", json=dict_body, headers=headers)
             assert duplicate.status_code == 409, duplicate.text
 
             async with AsyncSessionLocal() as session:
@@ -174,9 +171,7 @@ def test_apply_version_conflict_returns_409() -> None:
             body = {
                 "deptId": 1,
                 "needDate": "2026-12-31",
-                "items": [
-                    {"goodsId": int(goods_id), "qty": "1", "needDate": "2026-12-31"}
-                ],
+                "items": [{"goodsId": int(goods_id), "qty": "1", "needDate": "2026-12-31"}],
             }
             created = await client.post(f"{API}/purchase/applies", json=body, headers=headers)
             assert created.status_code == 200, created.text
