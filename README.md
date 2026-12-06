@@ -4,9 +4,9 @@
 
 当前已完成：**平台与认证**（统一响应、JWT 登录/刷新/登出/改密、动态路由与菜单、按钮级权限、本人/本部门/全部数据范围、操作与登录日志、Excel 导入导出与异步任务）、**系统管理**（用户 / 角色 / 权限 / 部门 / 字典 / 参数）、**基础资料**（商品 / 分类 / 单位 / 仓库 / 供应商 / 客户 / 员工 / 部门）、**采购全链路 P-01～P-04**（申请 → 订单 → 入库 → 退货，含审核状态机、单号运行时、库存流水与应付联动）、**销售全链路**（报价 / 订单 / 出库 / 退货）、**库存 I-01～I-05**（实时库存 / 出入库流水 / 调拨 / 盘点 / 预警）、**财务 F-01～F-06**（应收 / 应付 / 收款 / 付款 / 费用 / 对账单）、**报表中心 R-01～R-05**（经营看板 / 采购报表 / 销售报表 / 库存报表 / 财务报表）。
 
-后端回归 `pytest -m "not postgres" -q` 当前 **364 passed, 4 skipped**（本地临时 SQLite；跳过的 4 项为 PostgreSQL 并发、shell 语法检查等）；采购、库存与财务报表均已通过真实 HTTP 联调验证。
+后端回归 `pytest -m "not postgres" -q` 当前 **388 passed, 4 skipped**（本地临时 SQLite；跳过的 4 项为 shell 语法检查等环境依赖项）；E2E-1～E2E-4 场景化验收（采购 / 销售 / 库存 / 权限四条业务闭环）已覆盖库存、流水、应收应付三账一致断言。
 
-已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）、N-02 定时备份/恢复（pg_dump -Fc、Redis RDB、MinIO 镜像、校验和、日/月保留与恢复演练）、N-03 安全基线（bcrypt、JWT、CORS、Secure Cookie、CSRF 双提交、安全响应头、空闲超时）、N-04 性能与兼容（复合索引、缓存熔断/单飞、N+1 治理、慢查询日志与压测脚本，12/13 压测用例达标）与 N-05 测试与契约（后端覆盖率 82%、OpenAPI schema 快照契约、前端 Vitest 16 项、CI 覆盖率门禁 ≥70%）；尚未实现：N-06 监控与告警建议项。批次计划见 `需求条目拆分.md`。
+已完成 N-01 Docker Compose 一键部署（PostgreSQL / Redis / MinIO / 后端 / Celery worker / Celery beat / 前端 / Nginx，默认生成 HTTPS 自签名证书）、N-02 定时备份/恢复（pg_dump -Fc、Redis RDB、MinIO 镜像、校验和、日/月保留与恢复演练）、N-03 安全基线（bcrypt、JWT、CORS、Secure Cookie、CSRF 双提交、安全响应头、空闲超时）、N-04 性能与兼容（复合索引、缓存熔断/单飞、N+1 治理、慢查询日志与压测脚本，12/13 压测用例达标）、N-05 测试与契约（后端覆盖率 82%、OpenAPI schema 快照契约、前端 Vitest 16 项、CI 覆盖率门禁 ≥70%）与 N-06 监控与告警（/metrics 指标暴露、Prometheus / Grafana / Alertmanager 告警规则、Sentry 错误追踪）；E2E-1～E2E-4 场景化端到端验收已完成，**M5 上线保障批次全部闭环**。批次计划见 `需求条目拆分.md`。
 
 ---
 
