@@ -71,7 +71,8 @@ const fetchWarehouseOptions = async (): Promise<void> => {
 }
 
 const fetchGoodsOptions = async (): Promise<void> => {
-  const result = await getGoodsList({ page: 1, pageSize: 200, status: 1 })
+  // pageSize 上限为后端 MAX_PAGE_SIZE=100，传 200 会 422 导致下拉空载
+  const result = await getGoodsList({ page: 1, pageSize: 100, status: 1 })
   goodsOptions.value = result.items
 }
 

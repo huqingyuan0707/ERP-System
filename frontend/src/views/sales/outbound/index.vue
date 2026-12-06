@@ -68,7 +68,8 @@ const money = (value: string | number | undefined | null): string => {
 const loadBase = async (): Promise<void> => {
   try {
     customers.value = await getCustomerOptions()
-    const wh = await getWarehouseList({ page: 1, pageSize: 200 } as WarehouseQuery)
+    // pageSize 上限为后端 MAX_PAGE_SIZE=100，传 200 会 422 导致下拉空载
+    const wh = await getWarehouseList({ page: 1, pageSize: 100 } as WarehouseQuery)
     warehouses.value = wh.items
   } catch {
     // 统一拦截
@@ -308,7 +309,8 @@ void load()
       </el-form>
 
       <template v-if="prefetched">
-        <el-alert type="info" :closable="false" class="hint"
+        <el-alert
+type="info" :closable="false" class="hint"
           :title="`订单 ${prefetched.orderNo}： quantity 为本次出库数量，默认带出剩余可出库量，可修改（不得超过可退量）`" />
         <el-table :data="draftItems" border style="width: 100%">
           <el-table-column prop="goodsCode" label="编码" width="120" />

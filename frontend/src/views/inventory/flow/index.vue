@@ -177,8 +177,9 @@ const doExport = async (): Promise<void> => {
 onMounted(async () => {
   try {
     const [warehouseList, goodsList] = await Promise.all([
-      getWarehouseList({ page: 1, pageSize: 200 }),
-      getGoodsList({ page: 1, pageSize: 200 }),
+      // pageSize 上限为后端 MAX_PAGE_SIZE=100，传 200 会 422 导致下拉空载
+      getWarehouseList({ page: 1, pageSize: 100 }),
+      getGoodsList({ page: 1, pageSize: 100 }),
     ])
     warehouses.value = warehouseList.items
     goods.value = goodsList.items

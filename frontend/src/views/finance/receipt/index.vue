@@ -212,7 +212,8 @@ const openWriteoff = async (row: Receipt): Promise<void> => {
   try {
     const list = await getReceivableList({
       page: 1,
-      pageSize: 200,
+      // pageSize 上限为后端 MAX_PAGE_SIZE=100，传 200 会 422 导致核销行列表空载
+      pageSize: 100,
       keyword: null,
       customerId: row.customerId,
       status: null,
@@ -431,7 +432,8 @@ onMounted(async () => {
 
     <!-- 核销对话框 -->
     <el-dialog v-model="writeoffVisible" title="收款核销" width="860px">
-      <el-alert type="info" :closable="false" class="hint"
+      <el-alert
+type="info" :closable="false" class="hint"
         :title="`本单未分配 ¥${money(writeoffRemaining)}，填写各应收本次核销金额（可多次核销）`" />
       <el-table :data="writeoffLines" border style="width: 100%">
         <el-table-column prop="sourceNo" label="应收来源单号" min-width="180" />
