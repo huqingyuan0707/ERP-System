@@ -34,9 +34,7 @@ from app.models.inventory import InvStock, InvStockFlow, InvTransfer, InvTransfe
 from app.models.sys import SysUser
 from app.repositories.inventory_transfer import InventoryTransferRepository
 from app.schemas.common import PageResult
-from app.schemas.inventory import ChangeStockIn
 from app.schemas.inventory_transfer import (
-    TransferConfirm,
     TransferCreate,
     TransferOut,
     TransferQuery,
@@ -276,8 +274,7 @@ class InventoryTransferService:
                 if available < qty:
                     raise AppException(
                         ErrorCode.CONFLICT,
-                        f"调出仓可用库存不足：商品 ID {goods_id} 可用 {available}，"
-                        f"调拨需要 {qty}",
+                        f"调出仓可用库存不足：商品 ID {goods_id} 可用 {available}，调拨需要 {qty}",
                     )
 
             # 获取调出仓商品当前 avg_cost（用于调入仓重新加权）
@@ -528,11 +525,6 @@ class InventoryTransferService:
         for row in rows:
             item_outs: list = []
             if with_items:
-                goods_id_set = {
-                    int(item.goods_id)
-                    for item in items_map.get(int(row.id), [])
-                    if not item.is_deleted
-                }
                 for item in items_map.get(int(row.id), []):
                     if item.is_deleted:
                         continue

@@ -1,14 +1,14 @@
 """SA-04 销售退货验收：按原出库单退货、回补库存、冲减应收。
 
-覆盖 E2E-2 第 4 步：已出库 40 → 退货 10 → 库存 +10（60→70）、应收 400→300、
-累计可退量校验、重复确认 409。
+覆盖 E2E-2 退货环节：出库 40 → 草稿退货 10 → 补货改变均价 → 确认退货。
+库存按确认时均价回补，应收仍从 400 冲减到 300；同时验证超退及重复确认 409。
 """
 
 import asyncio
 import uuid
 from collections.abc import AsyncIterator, Coroutine
 from contextlib import asynccontextmanager
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Any
 
@@ -21,8 +21,10 @@ from app.models.base_data import BdCustomer, BdGoods, BdUnit, BdWarehouse
 from app.models.finance import FinReceivable
 from app.models.inventory import InvStock, InvStockFlow
 from app.models.sal import SalOrder, SalOrderItem, SalOutbound, SalReturn
+from app.schemas.inventory import ChangeStockIn
 from app.schemas.sal_order import SalOrderStatus
 from app.schemas.sal_outbound import SalOutboundStatus
+from app.services.inventory import InventoryService
 
 API = "/api/v1"
 
@@ -55,7 +57,11 @@ async def _seed() -> dict[str, int]:
     async with AsyncSessionLocal() as session:
         suffix = uuid.uuid4().hex[:6]
         customer = BdCustomer(
-            tenant_id=1, code=f"SA04C{suffix}", name="SA04测试客户", status=1, credit_days=30
+            tenant_id=1,
+            code=f"SA04C{suffix}",
+            name="SA04测试客户",
+            status=1,
+            credit_days=30,
         )
         goods = BdGoods(tenant_id=1, code=f"SA04G{suffix}", name="SA04测试商品", status=1)
         warehouse = BdWarehouse(tenant_id=1, code=f"SA04W{suffix}", name="SA04测试仓库", status=1)
@@ -135,7 +141,7 @@ async def _clean(ids: dict[str, int]) -> None:
             .scalars()
             .all()
         )
-        all_nos = list(out_nos) + list(ret_nos)
+        all_nos = list(out_nos) + list(ret_nos) + [f"{no}-RESTOCK" for no in out_nos]
         for no in all_nos:
             await session.execute(delete(InvStockFlow).where(InvStockFlow.source_no == no))
         await session.execute(delete(FinReceivable).where(FinReceivable.source_no.in_(out_nos)))
@@ -145,7 +151,8 @@ async def _clean(ids: dict[str, int]) -> None:
         await session.execute(delete(SalOrder).where(SalOrder.id == ids["order"]))
         await session.execute(
             delete(InvStock).where(
-                InvStock.goods_id == ids["goods"], InvStock.warehouse_id == ids["warehouse"]
+                InvStock.goods_id == ids["goods"],
+                InvStock.warehouse_id == ids["warehouse"],
             )
         )
         await session.execute(delete(BdGoods).where(BdGoods.id == ids["goods"]))
@@ -156,7 +163,7 @@ async def _clean(ids: dict[str, int]) -> None:
 
 
 def test_sal_return_replenishes_stock_and_reduces_receivable() -> None:
-    """出库 40（应收 400）→ 退货 10 → 库存 70、应收 300；超退 409、重复确认 409。"""
+    """确认时库存均价已变，退货用最新均价回补，但按原售价冲减应收。"""
 
     async def scenario() -> None:
         ids = await _seed()
@@ -191,7 +198,7 @@ def test_sal_return_replenishes_stock_and_reduces_receivable() -> None:
                 src = source.json()["data"]
                 assert src["items"][0]["returnableQty"] == "40.0000"
 
-                # 3) 建并确认退货 10
+                # 3) 退货草稿仍按原销售价 10 元计金额
                 ret_resp = await client.post(
                     f"{API}/sales/returns",
                     headers=headers,
@@ -205,6 +212,22 @@ def test_sal_return_replenishes_stock_and_reduces_receivable() -> None:
                 assert ret_resp.status_code == 200, ret_resp.text
                 ret = ret_resp.json()["data"]
                 assert Decimal(str(ret["totalAmount"])) == Decimal("100")
+
+                # 草稿保存后，以 14 元补货 60 件：(60×10 + 60×14) / 120 = 12 元。
+                async with AsyncSessionLocal() as session:
+                    await InventoryService(session, 1).change_stock(
+                        ChangeStockIn(
+                            warehouse_id=ids["warehouse"],
+                            goods_id=ids["goods"],
+                            direction=1,
+                            qty=Decimal("60"),
+                            unit_cost=Decimal("14"),
+                            biz_type="purchase_in",
+                            source_no=f"{out_no}-RESTOCK",
+                            biz_time=datetime.now(),
+                        )
+                    )
+
                 ret_confirm = await client.post(
                     f"{API}/sales/returns/{ret['id']}/confirm", headers=headers
                 )
@@ -218,12 +241,38 @@ def test_sal_return_replenishes_stock_and_reduces_receivable() -> None:
                             InvStock.warehouse_id == ids["warehouse"],
                         )
                     )
-                    assert Decimal(str(stock.qty)) == Decimal("70")
+                    assert stock is not None
+                    assert stock.qty == Decimal("130")
+                    assert stock.avg_cost == Decimal("12")
+                    return_flow = await session.scalar(
+                        select(InvStockFlow).where(
+                            InvStockFlow.source_no == ret["returnNo"],
+                            InvStockFlow.flow_type == "sale_return",
+                        )
+                    )
+                    assert return_flow is not None
+                    assert return_flow.unit_cost == Decimal("12")
                     receivable = await session.scalar(
                         select(FinReceivable).where(FinReceivable.source_no == out_no)
                     )
                     assert Decimal(str(receivable.amount)) == Decimal("300")
                     assert Decimal(str(receivable.unreceived_amount)) == Decimal("300")
+
+                # 同一出库、退货流水进入利润表：净收入 300，净成本 400 - 120 = 280。
+                profit = await client.get(
+                    f"{API}/reports/finance",
+                    headers=headers,
+                    params={
+                        "reportType": "profit",
+                        "customerId": ids["customer"],
+                        "keyword": out_no,
+                    },
+                )
+                assert profit.status_code == 200, profit.text
+                totals = profit.json()["data"]["totals"]
+                assert Decimal(str(totals["revenue"])) == Decimal("300")
+                assert Decimal(str(totals["cost"])) == Decimal("280")
+                assert Decimal(str(totals["profit"])) == Decimal("20")
 
                 # 5) 再退超量（>30 剩余可退）→ 409
                 over = await client.post(

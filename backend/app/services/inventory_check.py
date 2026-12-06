@@ -4,7 +4,8 @@
   新建选仓库，自动带出当前库存快照（商品、账面数量） → POST /inventory/checks 生成草稿
   → 确认（同一事务）：
     锁定库存行 → 以确认时当前 qty 重算 book_qty 与 diff_qty=real_qty-current_qty
-    → 将 qty 调整为 real_qty、重算 available → 写流水（盘盈 check_gain +1 / 盘亏 check_loss -1，unit_cost=avg_cost）
+    → 将 qty 调整为 real_qty、重算 available → 写流水
+    （盘盈 check_gain +1 / 盘亏 check_loss -1，unit_cost=avg_cost）
     → 状态已确认
   校验 real_qty>=0 且调整后 qty>=locked_qty；差异为 0 不写流水；重复确认 409；失败回滚。
   不写财务（V1 盘盈盘亏不生成费用/收入）。
@@ -27,13 +28,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.data_scope import ScopeContext, allows, apply_scope, resolve_scope
 from app.core.exceptions import AppException, ErrorCode
-from app.models.base_data import BdGoods, BdWarehouse, BdUnit
+from app.models.base_data import BdGoods, BdUnit, BdWarehouse
 from app.models.inventory import InvCheck, InvCheckItem, InvStock, InvStockFlow
 from app.models.sys import SysUser
 from app.repositories.inventory_check import InventoryCheckRepository
 from app.schemas.common import PageResult
 from app.schemas.inventory_check import (
-    CheckConfirm,
     CheckCreate,
     CheckOut,
     CheckQuery,
@@ -93,7 +93,13 @@ class InventoryCheckService:
         goods_ids = {int(row[0]) for row in rows}
         goods_rows = (
             await self._db.execute(
-                select(BdGoods.id, BdGoods.code, BdGoods.name, BdGoods.spec, BdGoods.unit_id).where(
+                select(
+                    BdGoods.id,
+                    BdGoods.code,
+                    BdGoods.name,
+                    BdGoods.spec,
+                    BdGoods.unit_id,
+                ).where(
                     BdGoods.id.in_(goods_ids),
                     BdGoods.tenant_id == self._tenant_id,
                     BdGoods.is_deleted.is_(False),
@@ -178,7 +184,8 @@ class InventoryCheckService:
                 created_by=user.id,
                 updated_by=user.id,
             )
-            await self._db.add(check)
+            # AsyncSession.add 是同步方法，await 会报 TypeError
+            self._db.add(check)
             await self._db.flush()
             await self._replace_items(check.id, payload.items, user.id)
             await self._write_log(user.id, "新增库存盘点", check.id, check.check_no)
@@ -543,7 +550,11 @@ class InventoryCheckService:
                 rows_goods = (
                     await self._db.execute(
                         select(
-                            BdGoods.id, BdGoods.code, BdGoods.name, BdGoods.spec, BdGoods.unit_id
+                            BdGoods.id,
+                            BdGoods.code,
+                            BdGoods.name,
+                            BdGoods.spec,
+                            BdGoods.unit_id,
                         ).where(
                             BdGoods.id.in_(goods_ids),
                             BdGoods.tenant_id == self._tenant_id,
@@ -551,32 +562,11 @@ class InventoryCheckService:
                     )
                 ).all()
                 goods_map = {int(r[0]): r for r in rows_goods}
-                unit_ids: set[int] = set()
-                if goods_map:
-                    unit_ids = {
-                        int(r[4]) for r in goods_map.values() if hasattr(r, "unit_id") and r.unit_id
-                    }
-                unit_names: dict[int, str] = {}
-                if unit_ids:
-                    unit_rows = (
-                        await self._db.execute(
-                            select(BdUnit.id, BdUnit.name).where(
-                                BdUnit.id.in_(unit_ids),
-                                BdUnit.tenant_id == self._tenant_id,
-                            )
-                        )
-                    ).all()
-                    unit_names = {int(r[0]): str(r[1]) for r in unit_rows}
 
         result: list[CheckOut] = []
         for row in rows:
             item_outs: list = []
             if with_items:
-                goods_id_set = {
-                    int(item.goods_id)
-                    for item in items_map.get(int(row.id), [])
-                    if not item.is_deleted
-                }
                 for item in items_map.get(int(row.id), []):
                     if item.is_deleted:
                         continue
@@ -584,9 +574,6 @@ class InventoryCheckService:
                     goods_code = goods.code if goods and hasattr(goods, "code") else None
                     goods_name = goods.name if goods and hasattr(goods, "name") else None
                     goods_spec = goods.spec if goods and hasattr(goods, "spec") else None
-                    unit_name = None
-                    if goods and hasattr(goods, "unit_id") and goods.unit_id:
-                        unit_name = unit_names.get(int(goods.unit_id))
                     item_outs.append(
                         {
                             "id": int(item.id),

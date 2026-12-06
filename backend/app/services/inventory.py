@@ -3,7 +3,7 @@
 写路径的核心约束：
   - 所有库存增减必须经过本服务，同事务写 inv_stock 与 inv_stock_flow；
   - inv_stock 行使用 SELECT ... FOR UPDATE 行锁，负库存一律禁止；
-  - 入库（direction=1）时按移动加权平均重算 avg_cost，出库直接结转出库前均价。
+  - 出库和销售退货按当前库存均价记账；其他入库按移动加权平均重算 avg_cost。
 
 读路径仅做参数业务校验 + 组装，SQL 全部在 InventoryRepository 内完成，
 一次 join 取回关联档案，避免 N+1。
@@ -119,6 +119,7 @@ class InventoryService:
 
         保证 qty >= locked_qty 约束：出库时先检查 available_qty >= payload.qty，
         再修改 qty，最后重算 available_qty = qty - locked_qty。
+        销售退货使用加锁后读到的退回仓均价，不改变该均价。
         """
         try:
             await self._validate_references(payload.warehouse_id, payload.goods_id, payload.qty)
@@ -128,16 +129,19 @@ class InventoryService:
             if stock is None:
                 stock = await self._repo.create_stock(payload.warehouse_id, payload.goods_id)
             before_qty = stock.qty
-            outbound_cost = stock.avg_cost
+            is_inbound = payload.direction == 1
+            recalculate_avg_cost = is_inbound and payload.biz_type != "sale_return"
+            unit_cost = payload.unit_cost if recalculate_avg_cost else stock.avg_cost
             stock.qty += payload.qty * payload.direction
             stock.available_qty = stock.qty - stock.locked_qty
             # 呆滞预警基准：首次入库日期只写一次；出库刷新最近出库日期
             biz_date = payload.biz_time.date()
-            if payload.direction == 1:
+            if is_inbound:
                 if stock.first_in_date is None:
                     stock.first_in_date = biz_date
-                total_cost = before_qty * stock.avg_cost + payload.qty * payload.unit_cost
-                stock.avg_cost = total_cost / stock.qty if stock.qty > 0 else Decimal("0")
+                if recalculate_avg_cost:
+                    total_cost = before_qty * stock.avg_cost + payload.qty * unit_cost
+                    stock.avg_cost = total_cost / stock.qty if stock.qty > 0 else Decimal("0")
             else:
                 stock.last_out_date = biz_date
             await self._repo.add_flow(
@@ -148,7 +152,7 @@ class InventoryService:
                 qty=payload.qty,
                 before_qty=before_qty,
                 after_qty=stock.qty,
-                unit_cost=payload.unit_cost if payload.direction == 1 else outbound_cost,
+                unit_cost=unit_cost,
                 source_type=payload.biz_type,
                 source_no=payload.source_no,
                 biz_time=payload.biz_time,

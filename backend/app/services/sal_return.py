@@ -3,8 +3,8 @@
 数据闭环：
   原出库单（已确认）→ 按原单号取可退明细（可退 = 原出库 - 已确认退货）
   → 新建退货草稿 → 确认（同一事务）：
-    锁原出库单串行化 → 校验累计可退量 + 应收余额 → change_stock(sale_return, +1) 回补库存
-    → 冲减原应收 amount / unreceived_amount（不建红字）→ 提交。
+    锁原出库单串行化 → 校验累计可退量 + 应收余额 → 按库存均价回补库存
+    → 按退货金额冲减原应收 amount / unreceived_amount（不建红字）→ 提交。
 """
 
 from datetime import datetime
@@ -18,12 +18,20 @@ from app.core.data_scope import ScopeContext, allows, apply_scope, resolve_scope
 from app.core.exceptions import AppException, ErrorCode
 from app.models.base_data import BdCustomer, BdGoods, BdUnit, BdWarehouse
 from app.models.finance import FinReceivable
-from app.models.inventory import InvStockFlow
-from app.models.sal import SalOrder, SalOrderItem, SalOutbound, SalOutboundItem, SalReturn, SalReturnItem
+from app.models.sal import (
+    SalOrder,
+    SalOrderItem,
+    SalOutbound,
+    SalOutboundItem,
+    SalReturn,
+    SalReturnItem,
+)
 from app.models.sys import SysUser
 from app.repositories.sal_return import SalReturnRepository
 from app.schemas.common import PageResult
 from app.schemas.inventory import ChangeStockIn
+from app.schemas.sal_order import SalOrderStatus
+from app.schemas.sal_outbound import SalOutboundStatus
 from app.schemas.sal_return import (
     SalReturnCreate,
     SalReturnOut,
@@ -33,10 +41,8 @@ from app.schemas.sal_return import (
     SalReturnStatus,
     SalReturnUpdate,
 )
-from app.schemas.sal_outbound import SalOutboundStatus
 from app.services.audit import write_oper_log
 from app.services.inventory import InventoryService
-from app.schemas.sal_order import SalOrderStatus
 from app.utils.bill_no import generate_bill_no
 from app.utils.pagination import paginate_result
 
@@ -124,7 +130,10 @@ class SalReturnService:
         stmt = await apply_scope(self._db, self._repo.build_query(query), SalReturn, ctx)
         rows, total = await self._repo.paginate(stmt, query.page, query.page_size)
         return paginate_result(
-            await self._to_out_list(rows, with_items=False), total, query.page, query.page_size
+            await self._to_out_list(rows, with_items=False),
+            total,
+            query.page,
+            query.page_size,
         )
 
     async def get_return(self, return_id: int, user: SysUser) -> SalReturnOut:
@@ -174,7 +183,12 @@ class SalReturnService:
             raise
 
     async def update_return(
-        self, return_id: int, payload: SalReturnUpdate, user: SysUser, *, commit: bool = True
+        self,
+        return_id: int,
+        payload: SalReturnUpdate,
+        user: SysUser,
+        *,
+        commit: bool = True,
     ) -> SalReturnOut:
         try:
             ctx = await resolve_scope(self._db, user)
@@ -284,7 +298,7 @@ class SalReturnService:
             if total_amount > Decimal(str(receivable.amount)):
                 raise AppException(ErrorCode.CONFLICT, "退货金额超过原应收金额")
 
-            # 回补库存（sale_return，direction=+1）
+            # 库存服务锁行后按当前均价回补；退货售价只用于冲减应收。
             biz_time = datetime.combine(ret.return_date, datetime.now().time())
             for line in lines:
                 await self._inv_service.change_stock(
@@ -293,7 +307,6 @@ class SalReturnService:
                         goods_id=int(line.goods_id),
                         direction=1,
                         qty=Decimal(str(line.qty)),
-                        unit_cost=Decimal(str(line.price)),
                         biz_type="sale_return",
                         source_no=ret.return_no,
                         biz_time=biz_time,
@@ -509,7 +522,7 @@ class SalReturnService:
             item.updated_by = ret.updated_by
 
         # 重算订单状态
-        active_order_items = [item for item in order_item_map.values()]
+        active_order_items = order_item_map.values()
         all_done = all(
             Decimal(str(i.outbound_qty)) >= Decimal(str(i.qty)) for i in active_order_items
         )
@@ -551,7 +564,10 @@ class SalReturnService:
         return resolved
 
     async def _replace_items(
-        self, return_id: int, lines: list[tuple[Any, SalOutboundItem, Decimal]], user_id: int
+        self,
+        return_id: int,
+        lines: list[tuple[Any, SalOutboundItem, Decimal]],
+        user_id: int,
     ) -> None:
         await self._repo.soft_delete_items(return_id, user_id)
         for row, src, amount in lines:

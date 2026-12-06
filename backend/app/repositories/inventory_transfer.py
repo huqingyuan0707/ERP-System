@@ -1,13 +1,11 @@
 """库存调拨数据访问层。"""
 
-from datetime import date
-from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.base_data import BdGoods, BdWarehouse
+from app.models.base_data import BdWarehouse
 from app.models.inventory import InvTransfer, InvTransferItem
 from app.repositories.base import BaseRepository
 from app.schemas.inventory_transfer import TransferQuery
@@ -83,7 +81,7 @@ class InventoryTransferRepository(BaseRepository[InvTransfer]):
         await self._db.flush()
 
     def build_query(self, query: TransferQuery) -> Select:
-        """构建调拨单列表查询：一次 join 带出仓库名称，避免 N+1。"""
+        """构建调拨单列表查询，仓库名称由服务层按租户批量加载。"""
         stmt = (
             select(
                 InvTransfer.id,
@@ -92,12 +90,11 @@ class InventoryTransferRepository(BaseRepository[InvTransfer]):
                 InvTransfer.to_warehouse_id,
                 InvTransfer.transfer_date,
                 InvTransfer.status,
+                InvTransfer.total_qty,
                 InvTransfer.remark,
                 InvTransfer.created_by,
                 InvTransfer.created_at,
                 InvTransfer.version,
-                BdWarehouse.name.label("from_warehouse_name"),
-                BdWarehouse.name.label("to_warehouse_name"),
             )
             .join(
                 BdWarehouse,
@@ -120,8 +117,6 @@ class InventoryTransferRepository(BaseRepository[InvTransfer]):
                 )
             )
         if query.goods_id is not None:
-            from app.models.inventory import InvTransferItem
-
             stmt = stmt.where(
                 InvTransfer.id.in_(
                     select(InvTransferItem.transfer_id).where(

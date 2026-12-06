@@ -210,6 +210,8 @@ class InvTransfer(TimestampMixin, UserMixin, SoftDeleteMixin, VersionMixin, Tena
     )  # 调入仓库，不得与调出仓相同
     transfer_date: Mapped[date] = mapped_column(Date, nullable=False)  # 调拨日期
     status: Mapped[int] = mapped_column(SmallInteger, default=0, nullable=False)  # 0 草稿/1 已确认
+    # 调拨总数量：Service 在新增/修改明细时汇总写入，列表页直接展示
+    total_qty: Mapped[Decimal] = mapped_column(Numeric(18, 4), default=0, nullable=False)
     remark: Mapped[str | None] = mapped_column(String(255))  # 备注
 
 
