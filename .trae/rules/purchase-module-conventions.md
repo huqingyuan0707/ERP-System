@@ -98,10 +98,29 @@
 
 **已修改（M）**
 
-- `backend/alembic.ini`（新增 `path_separator = os`，消除 alembic DeprecationWarning）
-- `数据库表设计.md`（8.3 节补 `inv_transfer.total_qty NUMERIC(18,4)`，与模型/迁移对齐）
+- 无（2026-12-06 提交后工作区干净；下批前端页面完成后更新）
 
-> 其余基线：`main` 与 `origin/main` 同步，HEAD = `2548740`（120 文件 lint 债务清理）。
+> 其余基线：`main` 与 `origin/main` 同步（2026-12-06：E2E-1～4 已交付并推送）。
+
+### 8.3.1 前端页面补齐状态（2026-12-06 核对）
+
+菜单 34 项 ↔ 前端页面逐项比对结果：
+
+| 模块 | 条目 | 后端 | 前端页面 | 状态 |
+|---|---|---|---|---|
+| 库存调拨 | I-03 | ✅ | ✅ `views/inventory/transfer/index.vue` | 已闭环 |
+| 库存盘点 | I-04 | ✅ | ✅ `views/inventory/check/index.vue` | 已闭环 |
+| 库存预警 | I-05 | ✅ | ❌ 缺页面（菜单点击落到 PlaceholderPage） | **待补** |
+| 销售报价 | SA-01 | ✅ | ❌ 缺页面 | **待补** |
+
+- 新增页面统一配套 `types/<模块>.ts` + `api/<模块>.ts`，路由由后端菜单动态注册，
+  组件路径按 `views/<菜单路径>/index.vue` 约定自动匹配，**不需要改 router**。
+- 盘点预填接口 `GET /inventory/checks/source` 的查询参数是 snake_case 的 `warehouse_id`
+  （后端遗留口径，与其它 camelCase 接口不同），前端在 api 层统一处理，页面不感知。
+- 看板 R-01 的「未处理预警数」卡片已补（后端 `unhandledAlertCount` 早已返回，前端此前未展示）。
+- 已知遗留：需求 3.9 要求「Playwright E2E 覆盖登录、采购/销售/权限闭环」，
+  前端目前**无 playwright 配置、无 `*.spec.ts`**，只有 3 个 Vitest 单测文件
+  （后端侧已有 E2E-1～4 场景化 pytest）。
 
 ### 8.4 缺陷台账
 
