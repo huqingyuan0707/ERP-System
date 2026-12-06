@@ -110,7 +110,7 @@
 |---|---|---|---|---|
 | 库存调拨 | I-03 | ✅ | ✅ `views/inventory/transfer/index.vue` | 已闭环 |
 | 库存盘点 | I-04 | ✅ | ✅ `views/inventory/check/index.vue` | 已闭环 |
-| 库存预警 | I-05 | ✅ | ❌ 缺页面（菜单点击落到 PlaceholderPage） | **待补** |
+| 库存预警 | I-05 | ✅ | ✅ `views/inventory/alert/index.vue` | 已闭环 |
 | 销售报价 | SA-01 | ✅ | ❌ 缺页面 | **待补** |
 
 - 新增页面统一配套 `types/<模块>.ts` + `api/<模块>.ts`，路由由后端菜单动态注册，
@@ -131,6 +131,7 @@
 | D3 | 前端采购订单页面未开发 | **已闭环**（采购申请/订单/入库/退货四个前端页面均已存在，菜单 `/purchase/*` 正常渲染） |
 | D4 | 部分新文件 black 与 ruff `lines-after-imports` 冲突 | **已修复闭环**（2026-12-06：删除 ruff isort 的 `lines-after-imports` 键改用 black 兼容默认 `-1`，ruff 与 pyink 双向收敛，全仓互不再改写） |
 | D5 | pytest 存在 1 条 alembic `path_separator` DeprecationWarning | **已修复闭环**（2026-12-06：`alembic.ini` 增加 `path_separator = os`；注意该文件必须保持 ASCII，注释不可用中文） |
+| D6 | 前端多处下拉/列表请求 `pageSize: 200` 超过后端 `MAX_PAGE_SIZE=100` 触发 422，catch 静默吞错导致下拉空载（商品/仓库下拉、收款核销行） | **已修复闭环**（2026-12-06：8 个文件 9 处 `pageSize` 200→100，浏览器实测商品下拉恢复 93 项、无 422；涉及 flow/stock/sales outbound/sales return/receipt 及 transfer/check/alert 三新页） |
 
 ### 8.5 工作纪律
 
