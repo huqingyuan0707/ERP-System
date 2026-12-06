@@ -84,57 +84,36 @@
 
 | 项 | 值 |
 |---|---|
-| 后端 | `http://localhost:8000`，PID 16276 |
-| 前端 dev server | `http://localhost:5173`，PID 22340 |
+| 后端 | `http://localhost:8000`，**2026-12-06 起未启动**（需要时自行启动） |
+| 前端 dev server | `http://localhost:5173`，**2026-12-06 起未启动**（需要时自行启动） |
 | 数据库 | PostgreSQL `127.0.0.1:5432/erp`，可连 |
-| Alembic head | `d1a4f8c2b6e9`（固定，勿回退） |
-| 测试基线 | 272 条全部通过 |
-| 静态检查 | `ruff check app tests` 无报错 |
+| Alembic head | `e5a7c1d9b4f2`（固定，勿回退；`inv_transfer.total_qty` 补列迁移） |
+| 测试基线 | `pytest -m "not postgres"`：**388 passed, 4 skipped**（跳过项为 shell 语法检查等环境依赖） |
+| 静态检查 | `ruff check app tests` **无报错**；`pyink --config=backend/pyink.toml --preview` 全仓 **0 reformat**（两侧已收敛，见 D4） |
 
 ### 8.3 待提交变更清单（未经指令**禁止**执行 git 提交）
 
+> 2026-12-06 更新：P-02/P-03/P-04 时代的清单早已随各里程碑提交（见 `git log`），
+> 此处只保留当前未提交内容。
+
 **已修改（M）**
 
-- `backend/app/models/pur.py`
-- `backend/app/api/v1/router.py`
-- `backend/app/db/init_db.py`
-- `backend/app/schemas/goods.py`
-- `backend/app/schemas/auth.py`
-- `backend/app/services/auth.py`
-- `backend/pyrightconfig.json`
-- `backend/tests/test_dept_employee.py`
-- `frontend/src/types/auth.ts`
+- `backend/alembic.ini`（新增 `path_separator = os`，消除 alembic DeprecationWarning）
+- `数据库表设计.md`（8.3 节补 `inv_transfer.total_qty NUMERIC(18,4)`，与模型/迁移对齐）
 
-**新增（??）**
-
-- `backend/alembic/versions/d1a4f8c2b6e9_p02_pur_order_source_apply.py`
-- `backend/app/api/v1/endpoints/purchase_apply.py`
-- `backend/app/api/v1/endpoints/purchase_order.py`
-- `backend/app/repositories/purchase_apply.py`
-- `backend/app/repositories/purchase_order.py`
-- `backend/app/schemas/purchase_apply.py`
-- `backend/app/schemas/purchase_order.py`
-- `backend/app/services/purchase_apply.py`
-- `backend/app/services/purchase_order.py`
-- `backend/tests/test_purchase_apply.py`
-- `backend/tests/test_purchase_order.py`
-- `frontend/src/api/purchaseApply.ts`
-- `frontend/src/types/purchaseApply.ts`
-- `frontend/src/views/purchase/apply/index.vue`（目录 `frontend/src/views/purchase/`）
+> 其余基线：`main` 与 `origin/main` 同步，HEAD = `2548740`（120 文件 lint 债务清理）。
 
 ### 8.4 缺陷台账
 
 | 编号 | 内容 | 状态 |
 |---|---|---|
 | D1 | `GoodsQuery.status` 用 `Literal` 导致 query 带 status 一律 422 | **已修复闭环** |
-| D2 | 后端未启动导致 `ERR_CONNECTION_REFUSED` | 已启动，维持现状 |
+| D2 | 后端未启动导致 `ERR_CONNECTION_REFUSED` | 2026-12-06 起后端/前端均**未启动**，需要时自行启动 |
 | D3 | 前端采购订单页面未开发 | **无授权不启动** |
-| D4 | 部分新文件 black 与 ruff `lines-after-imports` 冲突 | 维持现状，暂不处理 |
-| D5 | pytest 存在 1 条 alembic `path_separator` DeprecationWarning | 维持现状，暂不处理 |
+| D4 | 部分新文件 black 与 ruff `lines-after-imports` 冲突 | **已修复闭环**（2026-12-06：删除 ruff isort 的 `lines-after-imports` 键改用 black 兼容默认 `-1`，ruff 与 pyink 双向收敛，全仓互不再改写） |
+| D5 | pytest 存在 1 条 alembic `path_separator` DeprecationWarning | **已修复闭环**（2026-12-06：`alembic.ini` 增加 `path_separator = os`；注意该文件必须保持 ASCII，注释不可用中文） |
 
 ### 8.5 工作纪律
 
 - 未接到新指令前，**不自动扩展任务**、不主动重构、不主动提交。
 - 新任务到达时，先按 system prompt 输出改动清单，等待确认后再动手。
-
-
