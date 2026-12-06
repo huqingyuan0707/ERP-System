@@ -76,6 +76,9 @@ let salesTrendInstance: echarts.ECharts | null = null
 
 const initSalesTrendChart = async (): Promise<void> => {
   if (!salesTrendChart.value) return
+  // 先把容器元素取出来缓存：下面的 await 期间组件可能重渲染导致 ref 变 null，
+  // 直接用 ref 初始化会抛 ECharts 的 "Initialize failed: invalid dom"
+  const chartDom = salesTrendChart.value
 
   try {
     const data = await request<TrendItem[]>({
@@ -87,7 +90,7 @@ const initSalesTrendChart = async (): Promise<void> => {
     const amounts = data.map((item) => Number(item.amount))
     const hasData = amounts.some((value) => value !== 0)
 
-    salesTrendInstance = echarts.init(salesTrendChart.value)
+    salesTrendInstance = echarts.init(chartDom)
     const option: EChartsOption = {
       backgroundColor: '#fff',
       title: {
@@ -190,6 +193,8 @@ let purchaseTrendInstance: echarts.ECharts | null = null
 
 const initPurchaseTrendChart = async (): Promise<void> => {
   if (!purchaseTrendChart.value) return
+  // 同样先缓存容器元素，避免 await 期间 ref 变 null 导致 ECharts 初始化失败
+  const chartDom = purchaseTrendChart.value
   try {
     const data = await request<TrendItem[]>({
       url: '/dashboard/purchase-trend',
@@ -199,7 +204,7 @@ const initPurchaseTrendChart = async (): Promise<void> => {
     const dates = data.map((item) => item.date)
     const amounts = data.map((item) => Number(item.amount))
     const hasData = amounts.some((value) => value !== 0)
-    purchaseTrendInstance = echarts.init(purchaseTrendChart.value)
+    purchaseTrendInstance = echarts.init(chartDom)
     purchaseTrendInstance.setOption({
       backgroundColor: '#fff',
       title: {
@@ -271,6 +276,8 @@ let inventoryCategoryInstance: echarts.ECharts | null = null
 
 const initInventoryCategoryChart = async (): Promise<void> => {
   if (!inventoryCategoryChart.value) return
+  // 同样先缓存容器元素，避免 await 期间 ref 变 null 导致 ECharts 初始化失败
+  const chartDom = inventoryCategoryChart.value
 
   try {
     const data = await request<CategoryItem[]>({
@@ -278,7 +285,7 @@ const initInventoryCategoryChart = async (): Promise<void> => {
       method: 'get',
     })
 
-    inventoryCategoryInstance = echarts.init(inventoryCategoryChart.value)
+    inventoryCategoryInstance = echarts.init(chartDom)
     const option: EChartsOption = {
       backgroundColor: '#fff',
       title: {
@@ -467,6 +474,23 @@ onUnmounted(() => {
           <span class="metric-count">低于商品库存下限</span>
         </div>
       </div>
+
+      <!-- 未处理库存预警卡片：R-01 看板要求的「未处理预警数」，数据来自后端看板接口 unhandledAlertCount -->
+      <div class="metric-card warning">
+        <div class="metric-header">
+          <span class="metric-icon alert-icon">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M18 8a6 6 0 10-12 0c0 5-2 6-2 6h16s-2-1-2-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M10.3 18a2 2 0 003.4 0" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <span class="metric-label">未处理库存预警</span>
+        </div>
+        <div class="metric-value warning-value">{{ overview.unhandledAlertCount }}</div>
+        <div class="metric-footer">
+          <span class="metric-count">低于下限 / 高于上限 / 呆滞待处理</span>
+        </div>
+      </div>
     </div>
 
     <!-- 财务数据 -->
@@ -620,7 +644,8 @@ onUnmounted(() => {
 /* 核心指标卡片 */
 .metrics-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* 指标卡片数量会随功能增减，用 auto-fit 自适应列宽，避免固定 4 列时新卡片换行留白 */
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
   gap: 16px;
   margin-bottom: 24px;
 }
@@ -669,6 +694,11 @@ onUnmounted(() => {
 
 .warning-icon {
   background: #f59e0b;
+}
+
+/* 未处理库存预警卡片图标底色：红色系，与低库存卡片的橙色区分开 */
+.alert-icon {
+  background: #ef4444;
 }
 
 .metric-label {

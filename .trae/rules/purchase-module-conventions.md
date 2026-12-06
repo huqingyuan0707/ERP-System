@@ -109,7 +109,7 @@
 |---|---|---|
 | D1 | `GoodsQuery.status` 用 `Literal` 导致 query 带 status 一律 422 | **已修复闭环** |
 | D2 | 后端未启动导致 `ERR_CONNECTION_REFUSED` | 2026-12-06 起后端/前端均**未启动**，需要时自行启动 |
-| D3 | 前端采购订单页面未开发 | **无授权不启动** |
+| D3 | 前端采购订单页面未开发 | **已闭环**（采购申请/订单/入库/退货四个前端页面均已存在，菜单 `/purchase/*` 正常渲染） |
 | D4 | 部分新文件 black 与 ruff `lines-after-imports` 冲突 | **已修复闭环**（2026-12-06：删除 ruff isort 的 `lines-after-imports` 键改用 black 兼容默认 `-1`，ruff 与 pyink 双向收敛，全仓互不再改写） |
 | D5 | pytest 存在 1 条 alembic `path_separator` DeprecationWarning | **已修复闭环**（2026-12-06：`alembic.ini` 增加 `path_separator = os`；注意该文件必须保持 ASCII，注释不可用中文） |
 
