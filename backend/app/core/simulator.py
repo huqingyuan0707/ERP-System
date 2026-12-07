@@ -20,6 +20,8 @@ _CLIENT_QUEUE_SIZE = 200
 _RECENT_EVENTS = 50
 # 心跳间隔（秒）：服务端定期发心跳帧，客户端超过两倍间隔收不到帧即重连
 HEARTBEAT_SECONDS = 30
+# 控制帧类型：只服务当前连接（维持连接、刷新页面指标卡），不进回放缓冲
+CONTROL_EVENT_TYPES = frozenset({"heartbeat", "sim.tick"})
 
 
 def make_event(event_type: str, data: dict[str, Any]) -> dict[str, Any]:
@@ -102,8 +104,10 @@ class ConnectionManager:
             task.cancel()
 
     def broadcast(self, event: dict[str, Any]) -> None:
-        """广播事件：先入近期缓冲，再投递到各客户端队列（不 await，不阻塞调用方）。"""
-        self._recent.append(event)
+        """广播事件：业务帧入近期缓冲回放，再投递到各客户端队列（不 await，不阻塞调用方）。"""
+        # 控制帧（心跳/轮次）不进回放缓冲：它们没有业务文案，刷新页面后会在事件流里显示成英文垃圾行
+        if event.get("type") not in CONTROL_EVENT_TYPES:
+            self._recent.append(event)
         for websocket, queue in list(self._clients.items()):
             try:
                 queue.put_nowait(event)
