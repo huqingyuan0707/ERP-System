@@ -11,6 +11,7 @@
 - stock.changed：库存变动（入库/出库/调拨）
 - finance.updated：应收应付余额变化
 - sim.skipped：本轮某操作被业务规则拒绝或无前置数据
+- sim.tick：每轮结束的控制帧（携带 ticks / lastTickAt），仅用于刷新页面指标卡
 """
 
 import asyncio
@@ -628,6 +629,16 @@ async def run_simulator() -> None:
                 connection_manager.broadcast(event)
             state.ticks += 1
             state.last_tick_at = datetime.now(UTC)
+            # 广播本轮控制帧：前端据此刷新「累计轮次/最近执行」指标卡（不进事件流）
+            connection_manager.broadcast(
+                make_event(
+                    "sim.tick",
+                    {
+                        "ticks": state.ticks,  # 已完成轮次
+                        "lastTickAt": state.last_tick_at.isoformat(),  # 本轮完成时间
+                    },
+                )
+            )
             if state.last_error is not None:
                 state.last_error = None  # 本轮成功，清掉上一轮错误
     finally:

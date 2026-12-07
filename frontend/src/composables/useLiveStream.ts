@@ -105,6 +105,13 @@ export const useLiveStream = (options: LiveStreamOptions = {}) => {
     if (frame.type === 'heartbeat') {
       return // 心跳只用于维持连接与看门狗，不进事件列表
     }
+    if (frame.type === 'sim.tick') {
+      // 每轮结束的控制帧：刷新「累计轮次/最近执行」指标卡，同样不进事件列表
+      const data = frame.data as { ticks: number; lastTickAt: string }
+      ticks.value = data.ticks
+      lastTickAt.value = data.lastTickAt
+      return
+    }
     // 业务事件：插入头部并截断，保持新 → 旧展示顺序
     events.value = [frame as unknown as LiveEvent, ...events.value].slice(0, MAX_EVENTS)
     // 部分帧会带模拟器轮次增量信息，缺省不动

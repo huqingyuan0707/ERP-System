@@ -1,9 +1,10 @@
 /** 实时数据流事件类型：与后端 app/core/simulator.py 的事件信封约定一一对应。 */
 
-/** 后端广播的全部事件类型（connected/heartbeat 为控制帧，其余为业务帧）。 */
+/** 后端广播的全部事件类型（connected/heartbeat/sim.tick 为控制帧，其余为业务帧）。 */
 export type LiveEventType =
   | 'connected'
   | 'heartbeat'
+  | 'sim.tick'
   | 'document.created'
   | 'document.audited'
   | 'document.confirmed'
