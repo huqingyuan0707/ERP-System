@@ -18,10 +18,12 @@ from app.core.metrics import render_metrics, sample_db_pool_metrics, update_db_p
 from app.core.middleware.metrics import MetricsMiddleware
 from app.core.middleware.security_headers import SecurityHeadersMiddleware
 from app.core.sentry import init_sentry
+from app.core.simulator import connection_manager
 from app.core.slow_query import install_slow_query_logging
 from app.db.init_db import init_db
 from app.db.session import engine
 from app.services.audit import AuditMiddleware
+from app.services.simulator import run_simulator
 
 
 @asynccontextmanager
@@ -34,9 +36,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     await init_db()
     update_db_pool_metrics()
     pool_sampler = asyncio.create_task(sample_db_pool_metrics())
+    # 实时数据流：配置开启且非测试环境时，启动即常驻自动跑业务并广播事件；
+    # 测试用 ASGITransport 不跑 lifespan，此处显式排除避免 pytest 里自动动数据
+    simulator_task: asyncio.Task[None] | None = None
+    heartbeat_task: asyncio.Task[None] | None = None
+    if settings.SIMULATOR_ENABLED and not settings.TESTING:
+        simulator_task = asyncio.create_task(run_simulator())
+        heartbeat_task = asyncio.create_task(connection_manager.heartbeat_loop())
     try:
         yield
     finally:
+        # 先停模拟器再停心跳，保证关闭期间不再产生新广播
+        for task in (simulator_task, heartbeat_task):
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
         pool_sampler.cancel()
         with suppress(asyncio.CancelledError):
             await pool_sampler

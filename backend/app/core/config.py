@@ -68,6 +68,11 @@ class Settings(BaseSettings):
     # 性能采样率：只跟踪该比例的请求，控制上报量
     SENTRY_TRACES_SAMPLE_RATE: float = 0.1
 
+    # 实时数据流模拟器：True 时后端启动即常驻自动跑业务（演示数据流动用），生产可关闭
+    SIMULATOR_ENABLED: bool = True
+    # 模拟器每轮间隔（秒），运行时会夹到下限 2 秒防止压库
+    SIMULATOR_INTERVAL_SECONDS: int = 5
+
     # None 时按环境推导：production 开启 Secure Cookie，开发/测试关闭
     COOKIE_SECURE: bool | None = None
 

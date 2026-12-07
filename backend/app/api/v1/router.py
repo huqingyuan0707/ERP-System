@@ -21,6 +21,7 @@ from app.api.v1.endpoints import (
     inventory_check,
     inventory_report,
     inventory_transfer,
+    live,
     log,
     payable,
     payment,
@@ -158,3 +159,5 @@ api_router.include_router(finance_report.router)
 api_router.include_router(statement.router)
 # F-04：付款管理 /finance/payments；静态 summary 端点先于 /{payment_id} 注册
 api_router.include_router(payment.router)
+# 实时数据流：WebSocket 端点 /ws/live（完整路径 /api/v1/ws/live，浏览器 WS 用 ?token= 鉴权）
+api_router.include_router(live.router)

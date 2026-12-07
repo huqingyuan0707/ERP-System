@@ -1,10 +1,11 @@
 <script setup lang="ts">
 /** 经营看板（R-01）：全部指标取自后端真实聚合接口（销售/采购按业务日期净额）。 */
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useUserStore } from '@/stores/user'
 import * as echarts from 'echarts'
 import type { EChartsOption } from 'echarts'
 import { request } from '@/utils/request'
+import { useLiveStream } from '@/composables/useLiveStream'
 
 const userStore = useUserStore()
 
@@ -90,7 +91,10 @@ const initSalesTrendChart = async (): Promise<void> => {
     const amounts = data.map((item) => Number(item.amount))
     const hasData = amounts.some((value) => value !== 0)
 
-    salesTrendInstance = echarts.init(chartDom)
+    // 复用已有实例：实时刷新时 DOM 未销毁，重复 echarts.init 同一 DOM 会告警并泄漏
+    if (!salesTrendInstance) {
+      salesTrendInstance = echarts.init(chartDom)
+    }
     const option: EChartsOption = {
       backgroundColor: '#fff',
       title: {
@@ -204,7 +208,10 @@ const initPurchaseTrendChart = async (): Promise<void> => {
     const dates = data.map((item) => item.date)
     const amounts = data.map((item) => Number(item.amount))
     const hasData = amounts.some((value) => value !== 0)
-    purchaseTrendInstance = echarts.init(chartDom)
+    // 复用已有实例：实时刷新时 DOM 未销毁，重复 echarts.init 同一 DOM 会告警并泄漏
+    if (!purchaseTrendInstance) {
+      purchaseTrendInstance = echarts.init(chartDom)
+    }
     purchaseTrendInstance.setOption({
       backgroundColor: '#fff',
       title: {
@@ -285,7 +292,7 @@ const initInventoryCategoryChart = async (): Promise<void> => {
       method: 'get',
     })
 
-    inventoryCategoryInstance = echarts.init(chartDom)
+    inventoryCategoryInstance = inventoryCategoryInstance ?? echarts.init(chartDom)
     const option: EChartsOption = {
       backgroundColor: '#fff',
       title: {
@@ -370,6 +377,43 @@ const handleResize = (): void => {
   inventoryCategoryInstance?.resize()
 }
 
+// ---------- 实时数据流订阅：事件到达后防抖刷新看板 ----------
+
+// 无 sys:live:list 权限时不建连（避免 4403）；silent 让鉴权失败只改状态不弹窗，
+// 看板是静默增强——连不上就保持手动刷新，不打扰用户。
+const { events: liveEvents } = useLiveStream({
+  autoConnect: userStore.hasPerm('sys:live:list'),
+  silent: true,
+})
+
+// 防抖定时器：模拟器一轮可能连发多条事件，合并成一次刷新
+let refreshTimer: number | null = null
+
+// 看板刷新函数：概览 + 排行/低库存 + 三个图表全部重取（图表 setOption 幂等）
+const refreshDashboard = async (): Promise<void> => {
+  await loadOverview()
+  await Promise.all([
+    initSalesTrendChart(),
+    initPurchaseTrendChart(),
+    initInventoryCategoryChart(),
+    loadSideData(),
+  ])
+}
+
+// 事件列表长度变化即有新业务事件；防抖 2 秒聚合后统一刷新
+watch(
+  () => liveEvents.value.length,
+  () => {
+    if (refreshTimer !== null) {
+      window.clearTimeout(refreshTimer) // 重置倒计时，连续事件只触发最后一次
+    }
+    refreshTimer = window.setTimeout(() => {
+      refreshTimer = null
+      void refreshDashboard() // 刷新失败已在各 load 函数内部记录日志
+    }, 2000)
+  },
+)
+
 onMounted(async () => {
   await loadOverview()
   await Promise.all([
@@ -383,6 +427,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
+  if (refreshTimer !== null) {
+    window.clearTimeout(refreshTimer) // 卸载时清掉待执行的防抖刷新
+  }
   salesTrendInstance?.dispose()
   purchaseTrendInstance?.dispose()
   inventoryCategoryInstance?.dispose()

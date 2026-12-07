@@ -202,6 +202,8 @@ async def _seed_permissions(session: AsyncSession) -> list[SysPermission]:
         _menu("角色权限", "sys:role:list", "/system/role", dir_sys.id, 2),
         _menu("操作日志", "sys:log:list", "/system/log", dir_sys.id, 3),
         _menu("系统参数", "sys:config:list", "/system/config", dir_sys.id, 4),
+        # 实时数据流：WebSocket 演示页，路由 /live 对应前端 views/live/index.vue
+        _menu("实时数据流", "sys:live:list", "/live", dir_sys.id, 5),
     ]
     session.add_all(menus)
     await session.flush()
@@ -1148,4 +1150,37 @@ async def _ensure_permissions(session: AsyncSession) -> None:
                     session.add(
                         SysRolePermission(role_id=admin_role.id, permission_id=permission.id)
                     )
+    await session.flush()
+
+    # 实时数据流菜单：老库补齐菜单本身（非按钮），并授权各租户 admin（幂等，与供应商菜单同口径）
+    live_menu = await session.scalar(
+        select(SysPermission).where(SysPermission.perm_code == "sys:live:list")
+    )
+    if live_menu is None:
+        # 找系统管理目录作为父级；目录缺失时挂根级，保证菜单仍可渲染
+        dir_sys = await session.scalar(
+            select(SysPermission).where(
+                SysPermission.type == 1, SysPermission.route_path == "/system"
+            )
+        )
+        live_menu = SysPermission(
+            name="实时数据流",
+            type=2,
+            perm_code="sys:live:list",
+            route_path="/live",
+            component="live/index",
+            parent_id=dir_sys.id if dir_sys is not None else None,
+            sort=5,
+        )
+        session.add(live_menu)
+        await session.flush()
+    for admin_role in admin_roles:
+        granted = await session.scalar(
+            select(SysRolePermission.role_id).where(
+                SysRolePermission.role_id == admin_role.id,
+                SysRolePermission.permission_id == live_menu.id,
+            )
+        )
+        if granted is None:
+            session.add(SysRolePermission(role_id=admin_role.id, permission_id=live_menu.id))
     await session.flush()
